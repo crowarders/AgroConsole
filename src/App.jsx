@@ -1,0 +1,1218 @@
+import React, { useState, useMemo } from "react";
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
+  RadialBarChart, RadialBar, PolarAngleAxis,
+} from "recharts";
+import {
+  LayoutDashboard, Sprout, Droplets, Bug, TrendingUp, Sparkles, AlertTriangle,
+  Wheat, Leaf, CheckCircle2, Loader2, Send, Beaker, CloudRain, MapPin, Ruler,
+  Plane, Upload, Crosshair, MapPinned, X, Settings2, Plus, Trash2, Copy,
+} from "lucide-react";
+
+/* ─────────────────────────  ТӨРХ (theme)  ───────────────────────── */
+const t = {
+  bg: "#EAEDE5", panel: "#FBFCF9", panel2: "#F2F4EC", line: "#D8DCCF",
+  ink: "#182019", sub: "#5C6359", muted: "#818877",
+  green: "#2F5B44", greenDk: "#1D3B2C", greenLt: "#E4EDE4",
+  wheat: "#C08A2B", wheatLt: "#F4E9CF", olive: "#7B8A2A",
+  clay: "#B24A31", clayLt: "#F1DCD3", sky: "#3E6E8E",
+};
+const mono = "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
+const sans = "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt = (n, d = 0) => Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const tug = (n) => "₮" + fmt(Math.round(n / 1000) * 1000);
+
+/* ─────────────────────────  АГРОНОМИЙН ЗАГВАР  ───────────────────────── */
+const CROP = {
+  buudai: { label: "Улаан буудай", short: "Буудай", icon: Wheat, color: "#C08A2B",
+    yGoal: 3.2, nT: 30, pT: 13, kT: 20 },
+  raps:   { label: "Рапс", short: "Рапс", icon: Leaf, color: "#7B8A2A",
+    yGoal: 2.3, nT: 55, pT: 18, kT: 40 },
+};
+
+// Үнэ (ойролцоо, ₮/кг)
+const PRICE = { urea: 1500, dap: 2350, kcl: 1850 };
+
+// Талбайн эх өгөгдөл (lat/lng — Сэлэнгэ/Дархан тариалангийн бүс)
+const SEED = [
+  { id: "А-1", crop: "buudai", ha: 145, stage: "Түрүүлэх",   n: 22, p: 14, k: 180, weed: 18, ndvi: 0.72, moist: 58, sown: "05-08", lat: 49.680, lng: 105.880 },
+  { id: "А-2", crop: "buudai", ha: 120, stage: "Навчлах",     n: 12, p: 9,  k: 150, weed: 52, ndvi: 0.51, moist: 41, sown: "05-11", lat: 49.660, lng: 105.910 },
+  { id: "А-3", crop: "buudai", ha: 160, stage: "Дүүрэх",       n: 30, p: 18, k: 210, weed: 9,  ndvi: 0.79, moist: 63, sown: "05-05", lat: 49.690, lng: 105.950 },
+  { id: "Б-1", crop: "raps",   ha: 95,  stage: "Бутлах",       n: 15, p: 11, k: 120, weed: 38, ndvi: 0.64, moist: 49, sown: "05-14", lat: 49.640, lng: 105.860 },
+  { id: "Б-2", crop: "buudai", ha: 130, stage: "Соёолол",      n: 9,  p: 7,  k: 140, weed: 61, ndvi: 0.44, moist: 37, sown: "05-19", lat: 49.620, lng: 105.900 },
+  { id: "Б-3", crop: "buudai", ha: 110, stage: "Түрүүлэх",     n: 25, p: 15, k: 175, weed: 21, ndvi: 0.70, moist: 55, sown: "05-09", lat: 49.630, lng: 105.940 },
+  { id: "В-1", crop: "raps",   ha: 105, stage: "Цэцэглэх",      n: 20, p: 13, k: 160, weed: 12, ndvi: 0.75, moist: 60, sown: "05-06", lat: 49.600, lng: 105.870 },
+  { id: "В-2", crop: "buudai", ha: 175, stage: "Навчлах",       n: 14, p: 10, k: 145, weed: 44, ndvi: 0.57, moist: 44, sown: "05-12", lat: 49.590, lng: 105.920 },
+  { id: "В-3", crop: "buudai", ha: 90,  stage: "Дүүрэх",         n: 28, p: 17, k: 195, weed: 7,  ndvi: 0.81, moist: 66, sown: "05-04", lat: 49.610, lng: 105.970 },
+  { id: "Г-1", crop: "buudai", ha: 135, stage: "Түрүүлэх",       n: 19, p: 12, k: 168, weed: 29, ndvi: 0.68, moist: 52, sown: "05-10", lat: 49.570, lng: 105.850 },
+  { id: "Г-2", crop: "raps",   ha: 80,  stage: "Бутлах",          n: 10, p: 8,  k: 110, weed: 55, ndvi: 0.49, moist: 39, sown: "05-16", lat: 49.560, lng: 105.900 },
+  { id: "Г-3", crop: "buudai", ha: 100, stage: "Навчлах",         n: 16, p: 11, k: 155, weed: 33, ndvi: 0.62, moist: 47, sown: "05-13", lat: 49.550, lng: 105.950 },
+  { id: "Д-1", crop: "buudai", ha: 155, stage: "Дүүрэх",           n: 27, p: 16, k: 200, weed: 11, ndvi: 0.77, moist: 61, sown: "05-05", lat: 49.580, lng: 105.990 },
+  { id: "Д-2", crop: "raps",   ha: 70,  stage: "Цэцэглэх",          n: 18, p: 12, k: 135, weed: 24, ndvi: 0.71, moist: 56, sown: "05-07", lat: 49.540, lng: 105.880 },
+];
+
+function derive(f) {
+  const c = CROP[f.crop];
+  // Хөрсний бэлэн шимт бодис (кг/га, ойролцоо)
+  const nAvail = f.n * 2.0, pAvail = f.p * 1.6, kAvail = f.k * 0.9;
+  // Хэрэгцээ
+  const nNeed = c.yGoal * c.nT, pNeed = c.yGoal * c.pT, kNeed = c.yGoal * c.kT;
+  // Зөвлөмж (дутагдал)
+  const recN = Math.max(0, nNeed - nAvail);
+  const recP = Math.max(0, pNeed - pAvail);
+  const recK = Math.max(0, kNeed - kAvail);
+  // Бордооны норм (кг/га)
+  const urea = recN / 0.46;
+  const dap = recP / 0.46;
+  const kcl = recK / 0.60;
+  // Нийт (тн) талбайд
+  const ureaT = (urea * f.ha) / 1000, dapT = (dap * f.ha) / 1000, kclT = (kcl * f.ha) / 1000;
+  const cost = urea * f.ha * PRICE.urea + dap * f.ha * PRICE.dap + kcl * f.ha * PRICE.kcl;
+
+  // Ургацын таамаглал
+  const healthF = clamp(f.ndvi / 0.75, 0.45, 1.08);
+  const adeq = clamp((Math.min(nAvail / nNeed, 1) + Math.min(pAvail / pNeed, 1) + Math.min(kAvail / kNeed, 1)) / 3, 0.4, 1);
+  const nutF = 0.72 + 0.28 * adeq;
+  const weedF = 1 - (f.weed / 100) * 0.4;
+  const moistF = clamp(0.62 + (f.moist / 100) * 0.42, 0.62, 1.05);
+  const yieldPred = clamp(c.yGoal * healthF * nutF * weedF * moistF, 0.5, c.yGoal * 1.1);
+  const yieldPot = c.yGoal * 1.05; // боломжит дээд
+  const yieldTn = yieldPred * f.ha;
+
+  // Анхаарлын түвшин
+  const flags = [];
+  if (recN > 45) flags.push("fert");
+  if (f.weed >= 45) flags.push("weed");
+  if (f.ndvi < 0.55) flags.push("health");
+  const status = flags.length === 0 ? "ok" : flags.length >= 2 ? "crit" : "warn";
+
+  // Хог ургамлын зөвлөмж
+  let weedLvl, weedAdvice;
+  if (f.weed < 22) { weedLvl = "Бага"; weedAdvice = "Хяналт үргэлжлүүл. Одоогоор хортой хэмжээнд хүрээгүй."; }
+  else if (f.weed < 45) { weedLvl = "Дунд"; weedAdvice = "7–10 хоногт хортон судал, гербицид төлөвлө."; }
+  else { weedLvl = "Их"; weedAdvice = "Яаралтай боловсруулалт. Ургацын алдагдал эхэлж байна."; }
+  const herb = f.crop === "buudai"
+    ? "Өргөн навчтанд 2,4-Д / МЦПА бүлэг; үетэнд феноксапроп-п-этил."
+    : "Рапсад үетэн зэрлэгт клетодим / пропаквизафоп бүлэг.";
+
+  return { ...f, c, nAvail, pAvail, kAvail, nNeed, pNeed, kNeed, recN, recP, recK,
+    urea, dap, kcl, ureaT, dapT, kclT, cost, yieldPred, yieldPot, yieldTn,
+    healthF, nutF, weedF, moistF, flags, status, weedLvl, weedAdvice, herb };
+}
+
+const STATUS = {
+  ok:   { c: t.green, bg: t.greenLt, label: "Хэвийн" },
+  warn: { c: t.wheat, bg: t.wheatLt, label: "Анхаарах" },
+  crit: { c: t.clay,  bg: t.clayLt,  label: "Яаралтай" },
+};
+
+/* ─────────────────────────  ЖИЖИГ КОМПОНЕНТУУД  ───────────────────────── */
+const Card = ({ children, style, pad = true }) => (
+  <div style={{ background: t.panel, border: `1px solid ${t.line}`, borderRadius: 14,
+    padding: pad ? 18 : 0, ...style }}>{children}</div>
+);
+
+const NPKBar = ({ label, avail, need, color }) => {
+  const pct = clamp((avail / need) * 100, 0, 100);
+  const ok = pct >= 85;
+  return (
+    <div style={{ marginBottom: 8 }}>
+      <div className="flex justify-between" style={{ fontSize: 11, fontFamily: mono, color: t.sub, marginBottom: 3 }}>
+        <span>{label}</span>
+        <span style={{ color: ok ? t.green : t.clay }}>{fmt(pct)}%</span>
+      </div>
+      <div style={{ height: 6, background: t.panel2, borderRadius: 4, overflow: "hidden" }}>
+        <div style={{ width: pct + "%", height: "100%", background: ok ? color : t.clay, borderRadius: 4 }} />
+      </div>
+    </div>
+  );
+};
+
+const Ring = ({ value, size = 68, color, label }) => {
+  const data = [{ v: clamp(value, 0, 100) }];
+  return (
+    <div style={{ position: "relative", width: size, height: size }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <RadialBarChart innerRadius="72%" outerRadius="100%" data={data} startAngle={90} endAngle={-270}>
+          <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
+          <RadialBar background={{ fill: t.panel2 }} dataKey="v" cornerRadius={8} fill={color} />
+        </RadialBarChart>
+      </ResponsiveContainer>
+      <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column",
+        alignItems: "center", justifyContent: "center" }}>
+        <span style={{ fontFamily: mono, fontWeight: 600, fontSize: 15, color: t.ink }}>{fmt(value)}</span>
+        {label && <span style={{ fontSize: 8, color: t.muted }}>{label}</span>}
+      </div>
+    </div>
+  );
+};
+
+/* ─────────────────────────  ГОЛ АПП  ───────────────────────── */
+export default function App() {
+  const [tab, setTab] = useState("dash");
+  const [selId, setSelId] = useState(null);
+  const [fields, setFields] = useState(SEED);
+
+  const applyNdvi = (updates) => // updates: { fieldId: ndvi }
+    setFields((prev) => prev.map((f) => (updates[f.id] != null ? { ...f, ndvi: updates[f.id] } : f)));
+
+  const D = useMemo(() => fields.map(derive), [fields]);
+  const totals = useMemo(() => {
+    const ha = D.reduce((s, f) => s + f.ha, 0);
+    const ndvi = D.reduce((s, f) => s + f.ndvi * f.ha, 0) / ha;
+    const yieldTn = D.reduce((s, f) => s + f.yieldTn, 0);
+    const cost = D.reduce((s, f) => s + f.cost, 0);
+    const ureaT = D.reduce((s, f) => s + f.ureaT, 0);
+    const dapT = D.reduce((s, f) => s + f.dapT, 0);
+    const kclT = D.reduce((s, f) => s + f.kclT, 0);
+    const attn = D.filter((f) => f.status !== "ok").length;
+    return { ha, ndvi, yieldTn, cost, ureaT, dapT, kclT, attn, n: D.length };
+  }, [D]);
+
+  const sel = selId ? D.find((f) => f.id === selId) : null;
+
+  const NAV = [
+    { k: "dash", label: "Хяналтын самбар", icon: LayoutDashboard },
+    { k: "setup", label: "Талбайн тохиргоо", icon: Settings2 },
+    { k: "fields", label: "Талбайн бүртгэл", icon: MapPin },
+    { k: "fert", label: "Бордоо", icon: Beaker },
+    { k: "weed", label: "Хог ургамал", icon: Bug },
+    { k: "yield", label: "Ургацын таамаглал", icon: TrendingUp },
+    { k: "drone", label: "АгроДрон", icon: Plane },
+    { k: "ai", label: "AI агроном", icon: Sparkles },
+  ];
+
+  return (
+    <div style={{ background: t.bg, minHeight: "100vh", fontFamily: sans, color: t.ink }}>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+        * { box-sizing: border-box; }
+        .recharts-text { font-family: ${mono}; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-thumb { background: ${t.line}; border-radius: 4px; }
+        .flex { display: flex; }
+        .grid { display: grid; }
+        .items-center { align-items: center; }
+        .justify-between { justify-content: space-between; }
+        .justify-center { justify-content: center; }
+        .spin { animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }`}</style>
+
+      <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 16px" }}>
+        {/* Толгой */}
+        <header className="flex items-center justify-between" style={{ padding: "20px 0 16px" }}>
+          <div className="flex items-center" style={{ gap: 12 }}>
+            <div style={{ width: 40, height: 40, borderRadius: 11, background: t.green,
+              display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <Sprout size={22} color="#fff" />
+            </div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 17, letterSpacing: -0.2 }}>АгроКонсол</div>
+              <div style={{ fontSize: 11, fontFamily: mono, color: t.muted }}>
+                Тариалангийн AI удирдлага · {fmt(totals.ha)} га · {totals.n} талбай
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center" style={{ gap: 14 }}>
+            <div className="flex items-center" style={{ gap: 8, fontSize: 11, fontFamily: mono, color: t.sub }}>
+              <span style={{ width: 7, height: 7, borderRadius: 4, background: t.green }} />
+              Улирал идэвхтэй · VII/09
+            </div>
+            <a href="https://plant-ai-five.vercel.app/" style={{ display: "flex", alignItems: "center", gap: 6,
+              fontSize: 12, fontWeight: 600, color: t.green, textDecoration: "none", border: `1px solid ${t.line}`,
+              borderRadius: 9, padding: "6px 12px", background: t.panel }}>
+              🌱 PlantAI
+            </a>
+          </div>
+        </header>
+
+        {/* Таб */}
+        <nav className="flex" style={{ gap: 4, borderBottom: `1px solid ${t.line}`, overflowX: "auto" }}>
+          {NAV.map((n) => {
+            const on = tab === n.k;
+            return (
+              <button key={n.k} onClick={() => setTab(n.k)}
+                className="flex items-center" style={{ gap: 7, padding: "10px 14px", border: "none",
+                  background: "none", cursor: "pointer", fontFamily: sans, fontSize: 13.5,
+                  fontWeight: on ? 600 : 500, color: on ? t.green : t.sub, whiteSpace: "nowrap",
+                  borderBottom: `2px solid ${on ? t.green : "transparent"}`, marginBottom: -1 }}>
+                <n.icon size={15} /> {n.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <main style={{ padding: "22px 0 60px" }}>
+          {tab === "dash" && <Dashboard D={D} totals={totals} go={(id) => { setSelId(id); setTab("fields"); }} />}
+          {tab === "setup" && <FieldSetup fields={fields} setFields={setFields} goNext={() => setTab("dash")} />}
+          {tab === "fields" && <Fields D={D} sel={sel} setSel={setSelId} />}
+          {tab === "fert" && <Fertilizer D={D} totals={totals} />}
+          {tab === "weed" && <Weeds D={D} />}
+          {tab === "yield" && <Yield D={D} totals={totals} />}
+          {tab === "drone" && <Drone D={D} fields={fields} applyNdvi={applyNdvi} />}
+          {tab === "ai" && <Advisor D={D} totals={totals} />}
+        </main>
+
+        <footer style={{ padding: "0 0 30px", fontSize: 10.5, fontFamily: mono, color: t.muted, lineHeight: 1.6 }}>
+          Тооцоолол нь ерөнхий агрономийн загварт суурилсан ойролцоо утга. Бодит шийдвэрт хөрс,
+          цаг уур, дроны NDVI өгөгдөл болон орон нутгийн агрономичийн зөвлөгөөг тулгуурлана.
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────  ХЯНАЛТЫН САМБАР  ───────────────────────── */
+function Dashboard({ D, totals, go }) {
+  const attnFields = D.filter((f) => f.status !== "ok")
+    .sort((a, b) => b.flags.length - a.flags.length);
+  const yieldByField = [...D].sort((a, b) => b.yieldTn - a.yieldTn)
+    .map((f) => ({ name: f.id, tn: +f.yieldTn.toFixed(0), color: f.c.color }));
+
+  const kpis = [
+    { label: "Нийт талбай", v: fmt(totals.ha) + " га", sub: totals.n + " талбай", icon: Ruler, c: t.green },
+    { label: "Дундаж эрүүл байдал", v: fmt(totals.ndvi * 100) + "%", sub: "NDVI индекс", icon: Leaf, c: t.olive },
+    { label: "Таамаглал ургац", v: fmt(totals.yieldTn) + " тн", sub: fmt(totals.yieldTn / totals.ha, 1) + " тн/га", icon: TrendingUp, c: t.wheat },
+    { label: "Анхаарал шаардсан", v: totals.attn + " талбай", sub: totals.attn ? "хяналт шаардлагатай" : "бүх талбай хэвийн", icon: AlertTriangle, c: totals.attn ? t.clay : t.green },
+  ];
+
+  return (
+    <div className="flex" style={{ flexDirection: "column", gap: 16 }}>
+      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
+        {kpis.map((k) => (
+          <Card key={k.label}>
+            <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+              <span style={{ fontSize: 12, color: t.sub }}>{k.label}</span>
+              <k.icon size={16} color={k.c} />
+            </div>
+            <div style={{ fontFamily: mono, fontWeight: 600, fontSize: 24, color: t.ink }}>{k.v}</div>
+            <div style={{ fontSize: 11, color: t.muted, marginTop: 2 }}>{k.sub}</div>
+          </Card>
+        ))}
+      </div>
+
+      <div className="grid" style={{ gridTemplateColumns: "1.5fr 1fr", gap: 16 }}>
+        <Card>
+          <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Талбай тус бүрийн таамаглал ургац</div>
+          <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 14 }}>тонн · тайрсан улаан = буудай, ногоон = рапс</div>
+          <ResponsiveContainer width="100%" height={230}>
+            <BarChart data={yieldByField} margin={{ left: -18, right: 6 }}>
+              <CartesianGrid strokeDasharray="2 4" stroke={t.line} vertical={false} />
+              <XAxis dataKey="name" tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
+              <Tooltip cursor={{ fill: t.panel2 }} contentStyle={{ borderRadius: 8, border: `1px solid ${t.line}`, fontSize: 12, fontFamily: mono }} />
+              <Bar dataKey="tn" radius={[4, 4, 0, 0]}>
+                {yieldByField.map((d, i) => <Cell key={i} fill={d.color} />)}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </Card>
+
+        <Card>
+          <div className="flex items-center" style={{ gap: 7, fontWeight: 600, fontSize: 14, marginBottom: 12 }}>
+            <AlertTriangle size={15} color={t.clay} /> Анхаарлын жагсаалт
+          </div>
+          <div className="flex" style={{ flexDirection: "column", gap: 8, maxHeight: 232, overflowY: "auto" }}>
+            {attnFields.length === 0 && (
+              <div style={{ fontSize: 12.5, color: t.green, display: "flex", gap: 6, alignItems: "center" }}>
+                <CheckCircle2 size={15} /> Бүх талбай хэвийн байна.
+              </div>
+            )}
+            {attnFields.map((f) => (
+              <button key={f.id} onClick={() => go(f.id)} style={{ textAlign: "left", cursor: "pointer",
+                background: STATUS[f.status].bg, border: `1px solid ${t.line}`, borderRadius: 9, padding: "9px 11px" }}>
+                <div className="flex items-center justify-between" style={{ marginBottom: 3 }}>
+                  <span style={{ fontFamily: mono, fontWeight: 600, fontSize: 12.5 }}>{f.id} · {f.c.short}</span>
+                  <span style={{ fontSize: 10, fontWeight: 600, color: STATUS[f.status].c }}>{STATUS[f.status].label}</span>
+                </div>
+                <div className="flex" style={{ gap: 5, flexWrap: "wrap" }}>
+                  {f.flags.includes("fert") && <Tag icon={Beaker} text="Бордоо дутуу" />}
+                  {f.flags.includes("weed") && <Tag icon={Bug} text="Хог ургамал их" />}
+                  {f.flags.includes("health") && <Tag icon={Leaf} text="Эрүүл байдал бага" />}
+                </div>
+              </button>
+            ))}
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+const Tag = ({ icon: I, text }) => (
+  <span className="flex items-center" style={{ gap: 4, fontSize: 10.5, color: t.sub,
+    background: t.panel, border: `1px solid ${t.line}`, borderRadius: 6, padding: "2px 6px" }}>
+    <I size={11} /> {text}
+  </span>
+);
+
+/* ─────────────────────────  ТАЛБАЙН БҮРТГЭЛ  ───────────────────────── */
+function Fields({ D, sel, setSel }) {
+  return (
+    <div className="grid" style={{ gridTemplateColumns: sel ? "1fr 340px" : "1fr", gap: 16, alignItems: "start" }}>
+      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(200px,1fr))", gap: 12 }}>
+        {D.map((f) => {
+          const on = sel?.id === f.id;
+          return (
+            <button key={f.id} onClick={() => setSel(on ? null : f.id)} style={{ textAlign: "left",
+              cursor: "pointer", background: t.panel, borderRadius: 13, padding: 15,
+              border: `1.5px solid ${on ? t.green : t.line}` }}>
+              <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
+                <div className="flex items-center" style={{ gap: 7 }}>
+                  <f.c.icon size={16} color={f.c.color} />
+                  <span style={{ fontFamily: mono, fontWeight: 600, fontSize: 15 }}>{f.id}</span>
+                </div>
+                <span style={{ fontSize: 9.5, fontWeight: 600, padding: "2px 7px", borderRadius: 20,
+                  color: STATUS[f.status].c, background: STATUS[f.status].bg }}>{STATUS[f.status].label}</span>
+              </div>
+              <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 11 }}>
+                {f.c.label} · {f.ha} га · {f.stage}
+              </div>
+              <NPKBar label="N (азот)" avail={f.nAvail} need={f.nNeed} color={t.green} />
+              <NPKBar label="P (фосфор)" avail={f.pAvail} need={f.pNeed} color={t.olive} />
+              <NPKBar label="K (кали)" avail={f.kAvail} need={f.kNeed} color={t.sky} />
+              <div className="flex justify-between" style={{ marginTop: 10, fontSize: 11, fontFamily: mono, color: t.sub }}>
+                <span className="flex items-center" style={{ gap: 4 }}><Leaf size={11} color={t.olive} />{fmt(f.ndvi * 100)}%</span>
+                <span className="flex items-center" style={{ gap: 4 }}><Bug size={11} color={t.clay} />{f.weed}%</span>
+                <span className="flex items-center" style={{ gap: 4 }}><TrendingUp size={11} color={t.wheat} />{fmt(f.yieldPred, 1)}т/га</span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {sel && <FieldDetail f={sel} onClose={() => setSel(null)} />}
+    </div>
+  );
+}
+
+function FieldDetail({ f, onClose }) {
+  return (
+    <Card style={{ position: "sticky", top: 16 }}>
+      <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
+        <div className="flex items-center" style={{ gap: 8 }}>
+          <f.c.icon size={18} color={f.c.color} />
+          <span style={{ fontWeight: 700, fontSize: 17, fontFamily: mono }}>{f.id}</span>
+        </div>
+        <button onClick={onClose} style={{ border: "none", background: t.panel2, borderRadius: 7,
+          width: 26, height: 26, cursor: "pointer", color: t.sub, fontSize: 15 }}>×</button>
+      </div>
+
+      <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
+        {[["Тариалан", f.c.label], ["Талбай", f.ha + " га"], ["Өсөлтийн үе", f.stage],
+          ["Тарьсан", "V/" + f.sown.split("-")[1]], ["Чийгшил", f.moist + "%"], ["Хог ургамал", f.weed + "%"]]
+          .map(([k, v]) => (
+            <div key={k} style={{ background: t.panel2, borderRadius: 9, padding: "8px 10px" }}>
+              <div style={{ fontSize: 10, color: t.muted }}>{k}</div>
+              <div style={{ fontSize: 13, fontWeight: 600, fontFamily: mono }}>{v}</div>
+            </div>
+          ))}
+      </div>
+
+      <div className="flex items-center" style={{ gap: 14, marginBottom: 16 }}>
+        <Ring value={f.ndvi * 100} color={t.olive} label="эрүүл" />
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: 12, color: t.sub, marginBottom: 4 }}>Таамаглал ургац</div>
+          <div style={{ fontFamily: mono, fontWeight: 700, fontSize: 26, color: t.wheat }}>{fmt(f.yieldPred, 1)}<span style={{ fontSize: 13, color: t.muted }}> тн/га</span></div>
+          <div style={{ fontSize: 11, fontFamily: mono, color: t.muted }}>≈ {fmt(f.yieldTn)} тн нийт</div>
+        </div>
+      </div>
+
+      <SubTitle icon={Beaker} text="Бордооны зөвлөмж (кг/га)" />
+      <RecRow label="Мочевин (46% N)" v={f.urea} color={t.green} />
+      <RecRow label="Аммофос (DAP)" v={f.dap} color={t.olive} />
+      <RecRow label="Калийн давс (KCl)" v={f.kcl} color={t.sky} />
+      <div style={{ fontSize: 11, fontFamily: mono, color: t.muted, marginTop: 6 }}>
+        Нийт зардал: {tug(f.cost)}
+      </div>
+
+      <div style={{ marginTop: 14, background: STATUS[f.status].bg, borderRadius: 10, padding: 12 }}>
+        <SubTitle icon={Bug} text={"Хог ургамал: " + f.weedLvl} noMargin />
+        <div style={{ fontSize: 11.5, color: t.sub, margin: "4px 0" }}>{f.weedAdvice}</div>
+        <div style={{ fontSize: 11, color: t.muted }}>{f.herb}</div>
+      </div>
+    </Card>
+  );
+}
+
+const SubTitle = ({ icon: I, text, noMargin }) => (
+  <div className="flex items-center" style={{ gap: 6, fontWeight: 600, fontSize: 12.5,
+    color: t.ink, margin: noMargin ? 0 : "4px 0 8px" }}>
+    <I size={14} color={t.green} /> {text}
+  </div>
+);
+
+const RecRow = ({ label, v, color }) => (
+  <div className="flex items-center justify-between" style={{ padding: "5px 0", borderBottom: `1px dashed ${t.line}` }}>
+    <span style={{ fontSize: 12, color: t.sub }}>{label}</span>
+    <span style={{ fontFamily: mono, fontWeight: 600, fontSize: 13, color: v > 0 ? color : t.muted }}>
+      {v > 0 ? fmt(v) + " кг/га" : "шаардлагагүй"}
+    </span>
+  </div>
+);
+
+/* ─────────────────────────  ТАЛБАЙН ТОХИРГОО  ───────────────────────── */
+const STAGES = ["Соёолол", "Түрүүлэх", "Навчлах", "Бутлах", "Дүүрэх", "Цэцэглэх"];
+
+// Тариалангийн төрлөөр дундаж (анхны) үзүүлэлт — хэрэглэгч дараа нь тааруулж болно
+function defaultStats(crop) {
+  return crop === "raps"
+    ? { n: 15, p: 11, k: 130, weed: 25, ndvi: 0.65, moist: 50 }
+    : { n: 18, p: 12, k: 160, weed: 25, ndvi: 0.65, moist: 50 };
+}
+
+// GPS байхгүй үед талбайг тор хэлбэрээр газрын зурагт зохистой байрлуулах
+const BASE_LAT = 49.62, BASE_LNG = 105.90;
+function gridLatLng(i) {
+  return { lat: BASE_LAT - Math.floor(i / 4) * 0.035, lng: BASE_LNG + (i % 4) * 0.045 };
+}
+
+function nextId(existing) {
+  let n = existing.length + 1;
+  let id = `Т-${n}`;
+  while (existing.some((f) => f.id === id)) { n++; id = `Т-${n}`; }
+  return id;
+}
+
+function makeField(i, id, ha, crop) {
+  return { id, crop, ha, stage: STAGES[1], sown: "05-10", ...defaultStats(crop), ...gridLatLng(i) };
+}
+
+function FieldSetup({ fields, setFields, goNext }) {
+  const [numF, setNumF] = useState(String(fields.length || 5));
+  const [totalHa, setTotalHa] = useState(String(fields.reduce((s, f) => s + f.ha, 0) || 500));
+  const [cropMix, setCropMix] = useState("buudai"); // buudai | raps | mix
+
+  const totalNow = fields.reduce((s, f) => s + f.ha, 0);
+
+  function generate() {
+    const n = clamp(parseInt(numF, 10) || 1, 1, 60);
+    const total = Math.max(1, parseInt(totalHa, 10) || 0);
+    const per = Math.round(total / n);
+    const arr = [];
+    for (let i = 0; i < n; i++) {
+      const crop = cropMix === "mix" ? (i % 3 === 0 ? "raps" : "buudai") : cropMix;
+      arr.push(makeField(i, `Т-${i + 1}`, i === n - 1 ? total - per * (n - 1) : per, crop));
+    }
+    setFields(arr);
+  }
+
+  function addRow() {
+    setFields((f) => [...f, makeField(f.length, nextId(f), 50, "buudai")]);
+  }
+  function removeRow(idx) {
+    setFields((f) => f.filter((_, i) => i !== idx));
+  }
+  function updateRow(idx, patch) {
+    setFields((f) => f.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
+  }
+
+  return (
+    <div className="flex" style={{ flexDirection: "column", gap: 16, maxWidth: 880, margin: "0 auto" }}>
+      <Card style={{ background: t.greenLt }}>
+        <div className="flex items-center" style={{ gap: 8, fontWeight: 600, fontSize: 14, marginBottom: 6 }}>
+          <Settings2 size={16} color={t.green} /> Талбайнхаа тоо, хэмжээгээ өөрөө оруулах
+        </div>
+        <div style={{ fontSize: 12, color: t.sub, lineHeight: 1.6 }}>
+          Доор хурдан үүсгэгчээр эхлээд, дараа нь доод жагсаалтад талбай бүрийг нэрлэж, гараар нарийвчилж болно.
+          Бүх тооцоо (бордоо, хог ургамал, ургацын таамаглал) энд оруулсан га-гаар автоматаар шинэчлэгдэнэ.
+        </div>
+      </Card>
+
+      {/* Хурдан үүсгэгч */}
+      <Card>
+        <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 12 }}>Хурдан үүсгэх</div>
+        <div className="grid" style={{ gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 14 }}>
+          <Field label="Талбайн тоо">
+            <input type="number" min={1} max={60} value={numF} onChange={(e) => setNumF(e.target.value)} style={inputStyle} />
+          </Field>
+          <Field label="Нийт талбай (га)">
+            <input type="number" min={1} value={totalHa} onChange={(e) => setTotalHa(e.target.value)} style={inputStyle} />
+          </Field>
+          <Field label="Тариалан">
+            <select value={cropMix} onChange={(e) => setCropMix(e.target.value)} style={inputStyle}>
+              <option value="buudai">Зөвхөн буудай</option>
+              <option value="raps">Зөвхөн рапс</option>
+              <option value="mix">Хольсон (буудай/рапс)</option>
+            </select>
+          </Field>
+        </div>
+        <div className="flex items-center justify-between">
+          <div style={{ fontSize: 11.5, color: t.muted, fontFamily: mono }}>
+            {numF || 0} талбай × ≈{fmt(Math.round((parseInt(totalHa,10)||0)/(parseInt(numF,10)||1)))} га = {fmt(parseInt(totalHa,10)||0)} га
+          </div>
+          <button onClick={generate} className="flex items-center" style={{ gap: 7, padding: "9px 16px",
+            borderRadius: 9, border: "none", background: t.green, color: "#fff", fontFamily: sans,
+            fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
+            <Copy size={14} /> Жагсаалтыг үүсгэх (доорхыг сольж бичнэ)
+          </button>
+        </div>
+      </Card>
+
+      {/* Нарийвчилсан жагсаалт */}
+      <Card pad={false}>
+        <div className="flex items-center justify-between" style={{ padding: "16px 18px 10px" }}>
+          <div style={{ fontWeight: 600, fontSize: 14 }}>Талбай тус бүрээр ({fields.length})</div>
+          <div style={{ fontFamily: mono, fontSize: 12.5, color: t.sub }}>Нийт: {fmt(totalNow)} га</div>
+        </div>
+        <div style={{ overflowX: "auto", padding: "0 18px 18px" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 620 }}>
+            <thead>
+              <tr style={{ fontSize: 10.5, color: t.muted, textAlign: "left" }}>
+                <th style={th}>Код</th><th style={th}>Га</th><th style={th}>Тариалан</th>
+                <th style={th}>Үе шат</th><th style={th}>Тарьсан</th><th style={th}></th>
+              </tr>
+            </thead>
+            <tbody>
+              {fields.map((f, i) => (
+                <tr key={i} style={{ borderTop: `1px solid ${t.line}` }}>
+                  <td style={td}>
+                    <input value={f.id} onChange={(e) => updateRow(i, { id: e.target.value })}
+                      style={{ ...inputStyle, width: 70 }} />
+                  </td>
+                  <td style={td}>
+                    <input type="number" min={1} value={f.ha}
+                      onChange={(e) => updateRow(i, { ha: Math.max(1, parseInt(e.target.value, 10) || 1) })}
+                      style={{ ...inputStyle, width: 80 }} />
+                  </td>
+                  <td style={td}>
+                    <select value={f.crop} onChange={(e) => updateRow(i, { crop: e.target.value, ...defaultStats(e.target.value) })}
+                      style={{ ...inputStyle, width: 110 }}>
+                      <option value="buudai">Буудай</option>
+                      <option value="raps">Рапс</option>
+                    </select>
+                  </td>
+                  <td style={td}>
+                    <select value={f.stage} onChange={(e) => updateRow(i, { stage: e.target.value })}
+                      style={{ ...inputStyle, width: 120 }}>
+                      {STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </td>
+                  <td style={td}>
+                    <input value={f.sown} onChange={(e) => updateRow(i, { sown: e.target.value })}
+                      placeholder="05-10" style={{ ...inputStyle, width: 70 }} />
+                  </td>
+                  <td style={td}>
+                    <button onClick={() => removeRow(i)} title="Устгах" style={{ border: "none",
+                      background: "none", cursor: "pointer", color: t.clay, padding: 4 }}>
+                      <Trash2 size={15} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <button onClick={addRow} className="flex items-center" style={{ gap: 6, marginTop: 12, padding: "8px 14px",
+            borderRadius: 8, border: `1px dashed ${t.line}`, background: t.panel2, color: t.green,
+            fontFamily: sans, fontSize: 12.5, fontWeight: 600, cursor: "pointer" }}>
+            <Plus size={14} /> Талбай нэмэх
+          </button>
+        </div>
+      </Card>
+
+      <div style={{ fontSize: 11, fontFamily: mono, color: t.muted, lineHeight: 1.7 }}>
+        N/P/K, чийг, хог ургамал, NDVI зэрэг нарийн үзүүлэлтийг тариалангийн төрлөөр дундаж утгаар автоматаар
+        онооно. Эдгээрийг Талбайн бүртгэл цэсээс тус тусад нь нарийвчлах, эсвэл АгроДрон цэснээс дроны
+        зургаар шинэчлэх боломжтой.
+      </div>
+
+      <button onClick={goNext} className="flex items-center justify-center" style={{ gap: 7, padding: "12px",
+        borderRadius: 10, border: "none", background: t.green, color: "#fff", fontFamily: sans,
+        fontWeight: 600, fontSize: 14, cursor: "pointer" }}>
+        Хяналтын самбар руу үргэлжлүүлэх →
+      </button>
+    </div>
+  );
+}
+
+const inputStyle = { padding: "7px 9px", borderRadius: 7, border: `1px solid ${t.line}`,
+  fontFamily: mono, fontSize: 12.5, color: t.ink, background: t.panel2, outline: "none", width: "100%" };
+const th = { padding: "6px 8px", fontWeight: 500 };
+const td = { padding: "6px 8px" };
+const Field = ({ label, children }) => (
+  <div>
+    <div style={{ fontSize: 11, color: t.muted, marginBottom: 5 }}>{label}</div>
+    {children}
+  </div>
+);
+
+/* ─────────────────────────  БОРДОО  ───────────────────────── */
+function Fertilizer({ D, totals }) {
+  const data = D.map((f) => ({ name: f.id, N: +f.recN.toFixed(0), P: +f.recP.toFixed(0), K: +f.recK.toFixed(0) }));
+  const products = [
+    { label: "Мочевин (карбамид)", t: totals.ureaT, price: PRICE.urea, color: t.green, note: "46% N — азотын үндсэн эх үүсвэр" },
+    { label: "Аммофос (DAP)", t: totals.dapT, price: PRICE.dap, color: t.olive, note: "18-46 — фосфор + азот" },
+    { label: "Калийн давс (KCl)", t: totals.kclT, price: PRICE.kcl, color: t.sky, note: "60% K₂O — калийн бордоо" },
+  ];
+  return (
+    <div className="flex" style={{ flexDirection: "column", gap: 16 }}>
+      <div className="grid" style={{ gridTemplateColumns: "repeat(3,1fr)", gap: 12 }}>
+        {products.map((p) => (
+          <Card key={p.label}>
+            <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
+              <span style={{ fontSize: 12.5, fontWeight: 600 }}>{p.label}</span>
+              <span style={{ width: 10, height: 10, borderRadius: 3, background: p.color }} />
+            </div>
+            <div style={{ fontFamily: mono, fontWeight: 600, fontSize: 22 }}>{fmt(p.t, 1)} <span style={{ fontSize: 12, color: t.muted }}>тн</span></div>
+            <div style={{ fontSize: 11, color: t.muted, marginTop: 2 }}>{p.note}</div>
+            <div style={{ fontSize: 11.5, fontFamily: mono, color: t.sub, marginTop: 8, paddingTop: 8, borderTop: `1px dashed ${t.line}` }}>
+              ≈ {tug(p.t * 1000 * p.price)}
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      <Card>
+        <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
+          <div style={{ fontWeight: 600, fontSize: 14 }}>Талбай тус бүрийн шимт бодисын дутагдал</div>
+          <div style={{ fontFamily: mono, fontSize: 12, color: t.sub }}>Нийт: {tug(totals.cost)}</div>
+        </div>
+        <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 14 }}>кг/га · зөвлөмжилсэн цэвэр шимт бодис (N, P₂O₅, K₂O)</div>
+        <ResponsiveContainer width="100%" height={260}>
+          <BarChart data={data} margin={{ left: -18, right: 6 }}>
+            <CartesianGrid strokeDasharray="2 4" stroke={t.line} vertical={false} />
+            <XAxis dataKey="name" tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
+            <Tooltip cursor={{ fill: t.panel2 }} contentStyle={{ borderRadius: 8, border: `1px solid ${t.line}`, fontSize: 12, fontFamily: mono }} />
+            <Bar dataKey="N" stackId="a" fill={t.green} radius={[0, 0, 0, 0]} />
+            <Bar dataKey="P" stackId="a" fill={t.olive} />
+            <Bar dataKey="K" stackId="a" fill={t.sky} radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+        <div className="flex" style={{ gap: 16, fontSize: 11.5, color: t.sub, marginTop: 6 }}>
+          <Legend c={t.green} l="Азот (N)" /><Legend c={t.olive} l="Фосфор (P₂O₅)" /><Legend c={t.sky} l="Кали (K₂O)" />
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+const Legend = ({ c, l }) => (
+  <span className="flex items-center" style={{ gap: 5 }}>
+    <span style={{ width: 9, height: 9, borderRadius: 2, background: c }} /> {l}
+  </span>
+);
+
+/* ─────────────────────────  ХОГ УРГАМАЛ  ───────────────────────── */
+function Weeds({ D }) {
+  const sorted = [...D].sort((a, b) => b.weed - a.weed);
+  return (
+    <div className="flex" style={{ flexDirection: "column", gap: 12 }}>
+      {sorted.map((f) => {
+        const lvlColor = f.weed >= 45 ? t.clay : f.weed >= 22 ? t.wheat : t.green;
+        return (
+          <Card key={f.id} style={{ borderLeft: `4px solid ${lvlColor}` }}>
+            <div className="grid" style={{ gridTemplateColumns: "auto 1fr auto", gap: 16, alignItems: "center" }}>
+              <div style={{ minWidth: 90 }}>
+                <div className="flex items-center" style={{ gap: 7 }}>
+                  <f.c.icon size={16} color={f.c.color} />
+                  <span style={{ fontFamily: mono, fontWeight: 700, fontSize: 16 }}>{f.id}</span>
+                </div>
+                <div style={{ fontSize: 11, color: t.muted, marginTop: 2 }}>{f.ha} га · {f.c.short}</div>
+              </div>
+              <div>
+                <div className="flex items-center justify-between" style={{ marginBottom: 5 }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: lvlColor }}>Хог ургамал: {f.weedLvl} ({f.weed}%)</span>
+                </div>
+                <div style={{ height: 8, background: t.panel2, borderRadius: 5, overflow: "hidden", marginBottom: 8 }}>
+                  <div style={{ width: f.weed + "%", height: "100%", background: lvlColor, borderRadius: 5 }} />
+                </div>
+                <div style={{ fontSize: 12, color: t.sub, marginBottom: 3 }}>{f.weedAdvice}</div>
+                <div style={{ fontSize: 11, color: t.muted }}>{f.herb}</div>
+              </div>
+              <div style={{ textAlign: "right", minWidth: 70 }}>
+                <div style={{ fontSize: 10, color: t.muted }}>Ургацад эрсдэл</div>
+                <div style={{ fontFamily: mono, fontWeight: 700, fontSize: 18, color: lvlColor }}>
+                  {fmt((f.weed / 100) * 40)}%
+                </div>
+              </div>
+            </div>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ─────────────────────────  УРГАЦЫН ТААМАГЛАЛ  ───────────────────────── */
+function Yield({ D, totals }) {
+  const data = [...D].sort((a, b) => b.yieldPred - a.yieldPred).map((f) => ({
+    name: f.id, pred: +f.yieldPred.toFixed(2), gap: +(f.yieldPot - f.yieldPred).toFixed(2), color: f.c.color,
+  }));
+  const buudai = D.filter((f) => f.crop === "buudai");
+  const raps = D.filter((f) => f.crop === "raps");
+  const sumTn = (a) => a.reduce((s, f) => s + f.yieldTn, 0);
+  const sumHa = (a) => a.reduce((s, f) => s + f.ha, 0);
+
+  return (
+    <div className="flex" style={{ flexDirection: "column", gap: 16 }}>
+      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 12 }}>
+        <Card>
+          <div style={{ fontSize: 12, color: t.sub, marginBottom: 6 }}>Нийт таамаглал ургац</div>
+          <div style={{ fontFamily: mono, fontWeight: 700, fontSize: 28, color: t.wheat }}>{fmt(totals.yieldTn)} <span style={{ fontSize: 13, color: t.muted }}>тн</span></div>
+          <div style={{ fontSize: 11.5, color: t.muted, marginTop: 2 }}>{fmt(totals.ha)} га талбайгаас</div>
+        </Card>
+        <Card>
+          <div className="flex items-center" style={{ gap: 7, fontSize: 12, color: t.sub, marginBottom: 6 }}>
+            <Wheat size={14} color={CROP.buudai.color} /> Буудай
+          </div>
+          <div style={{ fontFamily: mono, fontWeight: 700, fontSize: 22 }}>{fmt(sumTn(buudai))} тн</div>
+          <div style={{ fontSize: 11.5, color: t.muted, marginTop: 2 }}>{fmt(sumTn(buudai) / sumHa(buudai), 1)} тн/га · {fmt(sumHa(buudai))} га</div>
+        </Card>
+        <Card>
+          <div className="flex items-center" style={{ gap: 7, fontSize: 12, color: t.sub, marginBottom: 6 }}>
+            <Leaf size={14} color={CROP.raps.color} /> Рапс
+          </div>
+          <div style={{ fontFamily: mono, fontWeight: 700, fontSize: 22 }}>{fmt(sumTn(raps))} тн</div>
+          <div style={{ fontSize: 11.5, color: t.muted, marginTop: 2 }}>{fmt(sumTn(raps) / sumHa(raps), 1)} тн/га · {fmt(sumHa(raps))} га</div>
+        </Card>
+      </div>
+
+      <Card>
+        <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Таамаглал vs боломжит дээд ургац</div>
+        <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 14 }}>тн/га · саарал хэсэг = хог ургамал/чийг/шимт бодисын улмаас алдагдах боломж</div>
+        <ResponsiveContainer width="100%" height={280}>
+          <BarChart data={data} margin={{ left: -18, right: 6 }}>
+            <CartesianGrid strokeDasharray="2 4" stroke={t.line} vertical={false} />
+            <XAxis dataKey="name" tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
+            <Tooltip cursor={{ fill: t.panel2 }} contentStyle={{ borderRadius: 8, border: `1px solid ${t.line}`, fontSize: 12, fontFamily: mono }} />
+            <Bar dataKey="pred" stackId="a" radius={[0, 0, 0, 0]}>
+              {data.map((d, i) => <Cell key={i} fill={d.color} />)}
+            </Bar>
+            <Bar dataKey="gap" stackId="a" fill={t.line} radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </Card>
+    </div>
+  );
+}
+
+/* ─────────────────────────  AI АГРОНОМ  ───────────────────────── */
+function Advisor({ D, totals }) {
+  const [q, setQ] = useState("");
+  const [scope, setScope] = useState("all");
+  const [busy, setBusy] = useState(false);
+  const [ans, setAns] = useState("");
+  const [err, setErr] = useState("");
+
+  const quicks = [
+    "Аль талбайд яаралтай анхаарах ёстой вэ, эрэмбэлж өг.",
+    "Энэ долоо хоногийн бордооны ажлын төлөвлөгөө гарга.",
+    "Хог ургамлын боловсруулалтын дараалал, хугацааг санал болго.",
+  ];
+
+  const context = useMemo(() => {
+    const lines = D.map((f) =>
+      `${f.id}(${f.c.short}, ${f.ha}га, ${f.stage}): NDVI ${(f.ndvi * 100).toFixed(0)}%, ` +
+      `хог ${f.weed}%, чийг ${f.moist}%, N-дутагдал ${f.recN.toFixed(0)}кг/га, ` +
+      `таамаг ${f.yieldPred.toFixed(1)}т/га, төлөв ${STATUS[f.status].label}`
+    ).join("\n");
+    return `Нийт ${totals.n} талбай, ${totals.ha.toFixed(0)} га. Дундаж NDVI ${(totals.ndvi*100).toFixed(0)}%. ` +
+      `Таамаг ургац ${totals.yieldTn.toFixed(0)} тн.\n${lines}`;
+  }, [D, totals]);
+
+  async function ask(question) {
+    const query = question ?? q;
+    if (!query.trim() || busy) return;
+    setBusy(true); setErr(""); setAns("");
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-5",
+          max_tokens: 1200,
+          thinking: { type: "disabled" },
+          system: "Чи Монголын хуурай хээрийн бүсэд улаан буудай, рапс тариалдаг томоохон фермерийн " +
+            "мэргэжлийн агрономич туслах. Хариултаа зөвхөн монгол хэлээр, тодорхой, богино, үйлдэлд " +
+            "чиглэсэн байдлаар өг. Талбайн код (жишээ: А-2)-ыг ашиглан эрэмбэл. Бордоо, хог ургамал, ус, " +
+            "цаг хугацааны талаар практик зөвлөгөө өг. Хэт урт бүү бич, чухал зүйлд төвлөр.",
+          messages: [{ role: "user", content: `ТАЛБАЙН ОДООГИЙН ТӨЛӨВ:\n${context}\n\nАСУУЛТ: ${query}` }],
+        }),
+      });
+      const data = await res.json();
+      const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
+      if (!text) throw new Error("empty");
+      setAns(text);
+    } catch (e) {
+      setErr("Хариу авахад алдаа гарлаа. Дахин оролдоно уу.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid" style={{ gridTemplateColumns: "1fr", gap: 16, maxWidth: 820, margin: "0 auto" }}>
+      <Card>
+        <div className="flex items-center" style={{ gap: 8, marginBottom: 6 }}>
+          <div style={{ width: 30, height: 30, borderRadius: 9, background: t.greenLt,
+            display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <Sparkles size={16} color={t.green} />
+          </div>
+          <div>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>AI агрономич зөвлөх</div>
+            <div style={{ fontSize: 11, color: t.muted, fontFamily: mono }}>Бүх талбайн өгөгдлийг мэдэрч хариулна</div>
+          </div>
+        </div>
+
+        <div className="flex" style={{ gap: 6, flexWrap: "wrap", margin: "12px 0" }}>
+          {quicks.map((qk) => (
+            <button key={qk} onClick={() => { setQ(qk); ask(qk); }} disabled={busy}
+              style={{ fontSize: 11.5, color: t.green, background: t.greenLt, border: `1px solid ${t.line}`,
+                borderRadius: 20, padding: "6px 12px", cursor: busy ? "default" : "pointer" }}>
+              {qk}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex" style={{ gap: 8 }}>
+          <input value={q} onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && ask()}
+            placeholder="Асуултаа бичнэ үү... (ж: А-2 талбайд юу хийх вэ?)"
+            style={{ flex: 1, padding: "11px 14px", borderRadius: 10, border: `1px solid ${t.line}`,
+              fontFamily: sans, fontSize: 13.5, color: t.ink, outline: "none", background: t.panel2 }} />
+          <button onClick={() => ask()} disabled={busy || !q.trim()}
+            className="flex items-center" style={{ gap: 6, padding: "0 16px", borderRadius: 10, border: "none",
+              background: busy || !q.trim() ? t.line : t.green, color: "#fff", cursor: busy ? "default" : "pointer",
+              fontFamily: sans, fontSize: 13.5, fontWeight: 600 }}>
+            {busy ? <Loader2 size={15} className="spin" /> : <Send size={15} />} Асуух
+          </button>
+        </div>
+
+        {(ans || busy || err) && (
+          <div style={{ marginTop: 16, background: t.panel2, borderRadius: 11, padding: 16,
+            borderLeft: `3px solid ${t.green}` }}>
+            {busy && <div className="flex items-center" style={{ gap: 8, color: t.sub, fontSize: 13 }}>
+              <Loader2 size={15} className="spin" /> Талбайн өгөгдлийг шинжилж байна...</div>}
+            {err && <div style={{ color: t.clay, fontSize: 13 }}>{err}</div>}
+            {ans && <div style={{ fontSize: 13.5, lineHeight: 1.7, color: t.ink, whiteSpace: "pre-wrap" }}>{ans}</div>}
+          </div>
+        )}
+      </Card>
+      <style>{`.spin{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}`}</style>
+    </div>
+  );
+}
+
+/* ═══════════════════════  АГРОДРОН МОДУЛЬ  ═══════════════════════ */
+
+/* --- JPEG-ээс GPS/EXIF метадата задлах (гуравдагч сангүй, цэвэр JS) --- */
+function readExifGPS(buf) {
+  try {
+    const dv = new DataView(buf);
+    if (dv.getUint16(0) !== 0xffd8) return null; // JPEG биш
+    let off = 2;
+    while (off < dv.byteLength) {
+      if (dv.getUint16(off) === 0xffe1) { // APP1 (Exif)
+        const app1 = off + 4;
+        if (dv.getUint32(app1) !== 0x45786966) return null; // "Exif"
+        return parseTiff(dv, app1 + 6);
+      }
+      if ((dv.getUint16(off) & 0xff00) !== 0xff00) break;
+      off += 2 + dv.getUint16(off + 2);
+    }
+  } catch (e) { /* алдаа — GPS алга */ }
+  return null;
+}
+
+function parseTiff(dv, base) {
+  const le = dv.getUint16(base) === 0x4949; // "II" бол little-endian
+  const u16 = (o) => dv.getUint16(base + o, le);
+  const u32 = (o) => dv.getUint32(base + o, le);
+  const ifd0 = u32(4);
+  let gpsPtr = 0, dateTime = "";
+  const n0 = u16(ifd0);
+  for (let i = 0; i < n0; i++) {
+    const e = ifd0 + 2 + i * 12;
+    const tag = u16(e);
+    if (tag === 0x8825) gpsPtr = u32(e + 8);          // GPS IFD заагч
+    if (tag === 0x0132) dateTime = readAscii(dv, base, u32(e + 8), le); // огноо
+  }
+  if (!gpsPtr) return dateTime ? { dateTime } : null;
+
+  const nG = u16(gpsPtr);
+  let latRef = "N", lngRef = "E", lat = null, lng = null;
+  const rational3 = (o) => [readRat(dv, base, o, le), readRat(dv, base, o + 8, le), readRat(dv, base, o + 16, le)];
+  for (let i = 0; i < nG; i++) {
+    const e = gpsPtr + 2 + i * 12;
+    const tag = u16(e), valOff = u32(e + 8);
+    if (tag === 0x0001) latRef = String.fromCharCode(dv.getUint8(base + e + 8));
+    if (tag === 0x0003) lngRef = String.fromCharCode(dv.getUint8(base + e + 8));
+    if (tag === 0x0002) lat = dms(rational3(valOff));
+    if (tag === 0x0004) lng = dms(rational3(valOff));
+  }
+  if (lat == null || lng == null) return dateTime ? { dateTime } : null;
+  if (latRef === "S") lat = -lat;
+  if (lngRef === "W") lng = -lng;
+  return { lat, lng, dateTime };
+}
+
+const readRat = (dv, base, o, le) => {
+  const num = dv.getUint32(base + o, le), den = dv.getUint32(base + o + 4, le);
+  return den ? num / den : 0;
+};
+const dms = ([d, m, s]) => d + m / 60 + s / 3600;
+function readAscii(dv, base, off, le) {
+  let s = "";
+  for (let i = 0; i < 20; i++) {
+    const c = dv.getUint8(base + off + i);
+    if (!c) break; s += String.fromCharCode(c);
+  }
+  return s;
+}
+
+/* --- RGB зурагнаас ургамлын индекс (VARI) → NDVI прокси --- */
+async function imageHealth(file) {
+  const bmp = await createImageBitmap(file);
+  const s = 72;
+  const cv = document.createElement("canvas");
+  cv.width = s; cv.height = s;
+  const ctx = cv.getContext("2d");
+  ctx.drawImage(bmp, 0, 0, s, s);
+  const { data } = ctx.getImageData(0, 0, s, s);
+  let sum = 0, cnt = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    const denom = g + r - b;
+    if (denom <= 0) continue;
+    const v = (g - r) / denom; // VARI
+    if (v > -0.7 && v < 0.95) { sum += v; cnt++; }
+  }
+  const vari = cnt ? sum / cnt : 0;
+  const ndvi = clamp(0.38 + vari * 0.9, 0.15, 0.9); // прокси NDVI
+  const thumb = cv.toDataURL("image/jpeg", 0.6);
+  return { vari, ndvi, thumb };
+}
+
+/* --- Хамгийн ойрын талбайг GPS-ээр олох (км) --- */
+function nearestField(lat, lng, fields) {
+  let best = null, bd = Infinity;
+  for (const f of fields) {
+    const dx = (f.lat - lat) * 111;
+    const dy = (f.lng - lng) * 111 * Math.cos((lat * Math.PI) / 180);
+    const d = Math.hypot(dx, dy);
+    if (d < bd) { bd = d; best = f; }
+  }
+  return { field: best, km: bd };
+}
+
+/* ─────────────────────────  АГРОДРОН UI  ───────────────────────── */
+function Drone({ D, fields, applyNdvi }) {
+  const [photos, setPhotos] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [applied, setApplied] = useState(false);
+
+  async function onFiles(fileList) {
+    const files = Array.from(fileList).filter((f) => /image\/(jpe?g|png)/.test(f.type));
+    if (!files.length) return;
+    setBusy(true); setApplied(false);
+    const out = [];
+    for (const file of files) {
+      const buf = await file.arrayBuffer();
+      const gps = readExifGPS(buf);
+      const { vari, ndvi, thumb } = await imageHealth(file);
+      let match = null, km = null;
+      if (gps?.lat != null) {
+        const nf = nearestField(gps.lat, gps.lng, fields);
+        km = nf.km;
+        match = nf.km < 5 ? nf.field.id : null; // 5 км дотор бол оноох
+      }
+      out.push({
+        name: file.name, thumb, vari, ndvi,
+        lat: gps?.lat ?? null, lng: gps?.lng ?? null,
+        date: gps?.dateTime ?? "", match, manual: match, km,
+      });
+    }
+    setPhotos((p) => [...p, ...out]);
+    setBusy(false);
+  }
+
+  const setManual = (i, id) =>
+    setPhotos((p) => p.map((ph, j) => (j === i ? { ...ph, manual: id || null } : ph)));
+
+  // Талбай бүрийн онооход бэлэн дундаж NDVI
+  const grouped = useMemo(() => {
+    const g = {};
+    photos.forEach((ph) => { if (ph.manual) (g[ph.manual] ||= []).push(ph.ndvi); });
+    const res = {};
+    Object.entries(g).forEach(([id, arr]) => { res[id] = arr.reduce((s, v) => s + v, 0) / arr.length; });
+    return res;
+  }, [photos]);
+
+  const nGrouped = Object.keys(grouped).length;
+
+  function apply() {
+    if (!nGrouped) return;
+    applyNdvi(grouped);
+    setApplied(true);
+  }
+
+  return (
+    <div className="flex" style={{ flexDirection: "column", gap: 16 }}>
+      {/* Тайлбар */}
+      <Card style={{ background: t.greenLt, borderColor: t.line }}>
+        <div className="flex items-center" style={{ gap: 8, fontWeight: 600, fontSize: 14, marginBottom: 6 }}>
+          <Plane size={16} color={t.green} /> Дроны зургаас талбайн эрүүл байдлыг тодорхойлох
+        </div>
+        <div style={{ fontSize: 12, color: t.sub, lineHeight: 1.6 }}>
+          DJI зургийг оруулахад <b>EXIF/GPS координат</b> задарч, ойролцоо талбайд автоматаар оноогдоно. RGB зурагнаас
+          <b> ургамлын индекс (VARI)</b> тооцож эрүүл байдлыг үнэлнэ. Жинхэнэ NDVI-д мультиспектрал камер (Mavic 3M,
+          P4 Multispectral) шаардлагатай — процесс адилхан, зөвхөн улаан/NIR суваг нэмэгдэнэ.
+        </div>
+      </Card>
+
+      {/* Оруулах талбар */}
+      <Card>
+        <label style={{ display: "block", border: `2px dashed ${t.line}`, borderRadius: 12, padding: 28,
+          textAlign: "center", cursor: "pointer", background: t.panel2 }}>
+          <input type="file" accept="image/jpeg,image/png" multiple style={{ display: "none" }}
+            onChange={(e) => onFiles(e.target.files)} />
+          <Upload size={26} color={t.green} style={{ margin: "0 auto 8px" }} />
+          <div style={{ fontWeight: 600, fontSize: 13.5 }}>Дроны зураг оруулах</div>
+          <div style={{ fontSize: 11.5, color: t.muted, marginTop: 3 }}>JPG/PNG · олон зураг сонгож болно · EXIF/GPS-тэй бол илүү сайн</div>
+        </label>
+        {busy && (
+          <div className="flex items-center" style={{ gap: 8, color: t.sub, fontSize: 12.5, marginTop: 12 }}>
+            <Loader2 size={15} className="spin" /> Зураг боловсруулж, GPS задалж байна...
+          </div>
+        )}
+      </Card>
+
+      {photos.length > 0 && (
+        <div className="grid" style={{ gridTemplateColumns: "1fr 380px", gap: 16, alignItems: "start" }}>
+          {/* Газрын зураг */}
+          <Card>
+            <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
+              <div className="flex items-center" style={{ gap: 7, fontWeight: 600, fontSize: 14 }}>
+                <MapPinned size={15} color={t.green} /> Газарзүйн эрүүл байдлын зураглал
+              </div>
+              <span style={{ fontSize: 11, fontFamily: mono, color: t.muted }}>{photos.filter(p=>p.lat!=null).length} GPS цэг</span>
+            </div>
+            <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 12 }}>Дугуй = талбай · цэг = дроны зураг (ногоон=эрүүл, улаан=сул)</div>
+            <GeoMap D={D} photos={photos} />
+          </Card>
+
+          {/* Оноох самбар */}
+          <Card>
+            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Талбайд оноох</div>
+            <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 12 }}>
+              {nGrouped ? `${nGrouped} талбайн эрүүл байдал шинэчлэгдэхэд бэлэн` : "GPS-тэй зураг эсвэл гар оноолт хэрэгтэй"}
+            </div>
+            <div className="flex" style={{ flexDirection: "column", gap: 7, maxHeight: 220, overflowY: "auto", marginBottom: 12 }}>
+              {Object.entries(grouped).map(([id, ndvi]) => {
+                const cur = D.find((f) => f.id === id);
+                const diff = (ndvi - cur.ndvi) * 100;
+                return (
+                  <div key={id} className="flex items-center justify-between"
+                    style={{ background: t.panel2, borderRadius: 8, padding: "8px 11px" }}>
+                    <span style={{ fontFamily: mono, fontWeight: 600, fontSize: 13 }}>{id}</span>
+                    <span style={{ fontSize: 11.5, fontFamily: mono, color: t.sub }}>
+                      {fmt(cur.ndvi * 100)}% → <b style={{ color: t.green }}>{fmt(ndvi * 100)}%</b>
+                      <span style={{ color: diff >= 0 ? t.green : t.clay, marginLeft: 5 }}>
+                        {diff >= 0 ? "+" : ""}{fmt(diff)}
+                      </span>
+                    </span>
+                  </div>
+                );
+              })}
+              {!nGrouped && <div style={{ fontSize: 12, color: t.muted }}>Онооход бэлэн зураг алга.</div>}
+            </div>
+            <button onClick={apply} disabled={!nGrouped}
+              className="flex items-center justify-center" style={{ width: "100%", gap: 7, padding: "11px",
+                borderRadius: 10, border: "none", fontFamily: sans, fontWeight: 600, fontSize: 13.5,
+                background: nGrouped ? t.green : t.line, color: "#fff", cursor: nGrouped ? "pointer" : "default" }}>
+              <Crosshair size={15} /> Эрүүл байдлыг талбайд оноох
+            </button>
+            {applied && (
+              <div className="flex items-center" style={{ gap: 6, color: t.green, fontSize: 12, marginTop: 9 }}>
+                <CheckCircle2 size={14} /> Шинэчлэгдлээ. Бусад таб дахь ургац/анхаарал автоматаар дахин тооцоологдсон.
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {/* Зургийн жагсаалт */}
+      {photos.length > 0 && (
+        <Card>
+          <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 12 }}>Боловсруулсан зураг ({photos.length})</div>
+          <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(240px,1fr))", gap: 12 }}>
+            {photos.map((ph, i) => {
+              const hc = ph.ndvi > 0.65 ? t.green : ph.ndvi > 0.5 ? t.wheat : t.clay;
+              return (
+                <div key={i} style={{ border: `1px solid ${t.line}`, borderRadius: 11, overflow: "hidden", background: t.panel }}>
+                  <div style={{ position: "relative", height: 96, background: t.panel2 }}>
+                    <img src={ph.thumb} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    <span style={{ position: "absolute", top: 6, right: 6, background: hc, color: "#fff",
+                      fontSize: 10.5, fontFamily: mono, fontWeight: 600, padding: "2px 7px", borderRadius: 20 }}>
+                      NDVI {fmt(ph.ndvi * 100)}%
+                    </span>
+                  </div>
+                  <div style={{ padding: 10 }}>
+                    <div style={{ fontSize: 11, color: t.muted, marginBottom: 6, overflow: "hidden",
+                      textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ph.name}</div>
+                    <div style={{ fontSize: 10.5, fontFamily: mono, color: t.sub, marginBottom: 8 }}>
+                      {ph.lat != null
+                        ? `${ph.lat.toFixed(4)}, ${ph.lng.toFixed(4)}`
+                        : "GPS алга — гар оноолт"}
+                      {ph.km != null && ph.match && ` · ${ph.km.toFixed(1)}км`}
+                    </div>
+                    <select value={ph.manual || ""} onChange={(e) => setManual(i, e.target.value)}
+                      style={{ width: "100%", padding: "6px 8px", borderRadius: 8, border: `1px solid ${t.line}`,
+                        fontFamily: mono, fontSize: 12, color: t.ink, background: t.panel2, outline: "none" }}>
+                      <option value="">— талбай сонгох —</option>
+                      {fields.map((f) => <option key={f.id} value={f.id}>{f.id} · {CROP[f.crop].short}</option>)}
+                    </select>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+/* --- Газрын зураг (SVG проекц) --- */
+function GeoMap({ D, photos }) {
+  const pts = [...D.map((f) => ({ lat: f.lat, lng: f.lng })), ...photos.filter((p) => p.lat != null)];
+  const lats = pts.map((p) => p.lat), lngs = pts.map((p) => p.lng);
+  const pad = 0.02;
+  const minLat = Math.min(...lats) - pad, maxLat = Math.max(...lats) + pad;
+  const minLng = Math.min(...lngs) - pad, maxLng = Math.max(...lngs) + pad;
+  const W = 560, H = 340;
+  const px = (lng) => ((lng - minLng) / (maxLng - minLng)) * W;
+  const py = (lat) => H - ((lat - minLat) / (maxLat - minLat)) * H;
+  const hc = (n) => (n > 0.65 ? t.green : n > 0.5 ? t.wheat : t.clay);
+
+  return (
+    <div style={{ width: "100%", background: t.panel2, borderRadius: 10, overflow: "hidden" }}>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", display: "block" }}>
+        {/* тор */}
+        {[0.25, 0.5, 0.75].map((g) => (
+          <g key={g}>
+            <line x1={W * g} y1={0} x2={W * g} y2={H} stroke={t.line} strokeWidth="1" strokeDasharray="3 5" />
+            <line x1={0} y1={H * g} x2={W} y2={H * g} stroke={t.line} strokeWidth="1" strokeDasharray="3 5" />
+          </g>
+        ))}
+        {/* талбайн дугуй */}
+        {D.map((f) => (
+          <g key={f.id}>
+            <circle cx={px(f.lng)} cy={py(f.lat)} r={Math.sqrt(f.ha) * 1.5} fill={hc(f.ndvi)} fillOpacity="0.18"
+              stroke={hc(f.ndvi)} strokeWidth="1.5" />
+            <text x={px(f.lng)} y={py(f.lat) + 3.5} textAnchor="middle"
+              style={{ fontFamily: mono, fontSize: 10, fontWeight: 600, fill: t.ink }}>{f.id}</text>
+          </g>
+        ))}
+        {/* дроны зургийн цэг */}
+        {photos.filter((p) => p.lat != null).map((p, i) => (
+          <circle key={i} cx={px(p.lng)} cy={py(p.lat)} r="4" fill={hc(p.ndvi)}
+            stroke="#fff" strokeWidth="1.5" />
+        ))}
+      </svg>
+    </div>
+  );
+}
