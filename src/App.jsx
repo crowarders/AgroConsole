@@ -9,6 +9,7 @@ import {
   Wheat, Leaf, CheckCircle2, Loader2, Send, Beaker, CloudRain, MapPin, Ruler,
   Plane, Upload, Crosshair, MapPinned, X, Settings2, Plus, Trash2, Copy,
   Snowflake, Wind, Sun, Thermometer, RefreshCw,
+  Coins, Wallet, CalendarDays, Tractor, Scissors, Sprout as SproutIcon, Clock,
 } from "lucide-react";
 
 /* ─────────────────────────  ТӨРХ (theme)  ───────────────────────── */
@@ -206,6 +207,8 @@ export default function App() {
     { k: "fert", label: "Бордоо", icon: Beaker },
     { k: "weed", label: "Хог ургамал", icon: Bug },
     { k: "yield", label: "Ургацын таамаглал", icon: TrendingUp },
+    { k: "econ", label: "Эдийн засаг", icon: Coins },
+    { k: "calendar", label: "Хуанли", icon: CalendarDays },
     { k: "weather", label: "Цаг агаар", icon: CloudRain },
     { k: "drone", label: "АгроДрон", icon: Plane },
     { k: "ai", label: "AI агроном", icon: Sparkles },
@@ -277,6 +280,8 @@ export default function App() {
           {tab === "fert" && <Fertilizer D={D} totals={totals} />}
           {tab === "weed" && <Weeds D={D} />}
           {tab === "yield" && <Yield D={D} totals={totals} />}
+          {tab === "econ" && <Economics D={D} />}
+          {tab === "calendar" && <Calendar D={D} />}
           {tab === "weather" && <Weather fields={fields} />}
           {tab === "drone" && <Drone D={D} fields={fields} applyNdvi={applyNdvi} />}
           {tab === "ai" && <Advisor D={D} totals={totals} />}
@@ -827,6 +832,228 @@ function Yield({ D, totals }) {
   );
 }
 
+/* ─────────────────────────  ЭДИЙН ЗАСАГ  ───────────────────────── */
+// Анхдагч эдийн засгийн таамаглал (хэрэглэгч тааруулж болно, localStorage-д хадгална)
+const ECON_KEY = "agroconsole.econ.v1";
+const ECON_DEFAULT = {
+  price: { buudai: 1100, raps: 1650 },      // ₮/кг зарах үнэ
+  cost: {                                     // ₮/га үйл ажиллагааны зардал (бордооноос гадна)
+    seed: 90000, fuel: 70000, herb: 25000, labor: 30000, misc: 20000,
+  },
+};
+const COST_LABELS = {
+  seed: "Үр", fuel: "Түлш/машин", herb: "Хог ургамлын бодис", labor: "Хөдөлмөр", misc: "Бусад",
+};
+
+function loadEcon() {
+  try {
+    const raw = localStorage.getItem(ECON_KEY);
+    if (raw) {
+      const e = JSON.parse(raw);
+      if (e?.price && e?.cost) return { price: { ...ECON_DEFAULT.price, ...e.price }, cost: { ...ECON_DEFAULT.cost, ...e.cost } };
+    }
+  } catch (e) { /* эвдэрсэн — анхдагч */ }
+  return ECON_DEFAULT;
+}
+
+function Economics({ D }) {
+  const [econ, setEcon] = useState(loadEcon);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    try { localStorage.setItem(ECON_KEY, JSON.stringify(econ)); } catch (e) { /* */ }
+  }, [econ]);
+
+  const opPerHa = Object.values(econ.cost).reduce((s, v) => s + (+v || 0), 0);
+
+  const rows = useMemo(() => D.map((f) => {
+    const price = econ.price[f.crop] || 0;
+    const revenue = f.yieldTn * 1000 * price;
+    const fertCost = f.cost;
+    const opCost = opPerHa * f.ha;
+    const totalCost = fertCost + opCost;
+    const profit = revenue - totalCost;
+    const margin = revenue > 0 ? profit / revenue : 0;
+    const beYield = price > 0 ? totalCost / (price * 1000 * f.ha) : 0;   // тн/га
+    const bePrice = f.yieldTn > 0 ? totalCost / (f.yieldTn * 1000) : 0;   // ₮/кг
+    return { ...f, price, revenue, fertCost, opCost, totalCost, profit, margin, beYield, bePrice };
+  }), [D, econ, opPerHa]);
+
+  const tot = useMemo(() => {
+    const revenue = rows.reduce((s, r) => s + r.revenue, 0);
+    const cost = rows.reduce((s, r) => s + r.totalCost, 0);
+    const fert = rows.reduce((s, r) => s + r.fertCost, 0);
+    const op = rows.reduce((s, r) => s + r.opCost, 0);
+    const profit = revenue - cost;
+    const ha = rows.reduce((s, r) => s + r.ha, 0);
+    return { revenue, cost, fert, op, profit, ha, margin: revenue > 0 ? profit / revenue : 0,
+      loss: rows.filter((r) => r.profit < 0).length };
+  }, [rows]);
+
+  const profitByField = [...rows].sort((a, b) => b.profit - a.profit)
+    .map((r) => ({ name: r.id, profit: Math.round(r.profit / 1000), pos: r.profit >= 0 }));
+
+  const costStruct = [
+    { label: "Бордоо", v: tot.fert, color: t.green },
+    { label: "Үр", v: econ.cost.seed * tot.ha, color: t.olive },
+    { label: "Түлш/машин", v: econ.cost.fuel * tot.ha, color: t.wheat },
+    { label: "Хог ургамал", v: econ.cost.herb * tot.ha, color: t.clay },
+    { label: "Хөдөлмөр", v: econ.cost.labor * tot.ha, color: t.sky },
+    { label: "Бусад", v: econ.cost.misc * tot.ha, color: t.muted },
+  ];
+
+  const kpis = [
+    { label: "Нийт орлого", v: tug(tot.revenue), sub: "таамаглал ургацаар", c: t.green, icon: TrendingUp },
+    { label: "Нийт зардал", v: tug(tot.cost), sub: "бордоо + үйл ажиллагаа", c: t.clay, icon: Wallet },
+    { label: "Цэвэр ашиг", v: tug(tot.profit), sub: fmt(tot.margin * 100, 0) + "% ашгийн маржин", c: tot.profit >= 0 ? t.green : t.clay, icon: Coins },
+    { label: "Га-гийн ашиг", v: tug(tot.ha ? tot.profit / tot.ha : 0), sub: tot.loss ? tot.loss + " талбай алдагдалтай" : "бүх талбай ашигтай", c: tot.profit >= 0 ? t.green : t.clay, icon: Ruler },
+  ];
+
+  const setPrice = (crop, v) => setEcon((e) => ({ ...e, price: { ...e.price, [crop]: Math.max(0, +v || 0) } }));
+  const setCost = (k, v) => setEcon((e) => ({ ...e, cost: { ...e.cost, [k]: Math.max(0, +v || 0) } }));
+
+  return (
+    <div className="flex" style={{ flexDirection: "column", gap: 16 }}>
+      {/* KPI */}
+      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
+        {kpis.map((k) => (
+          <Card key={k.label}>
+            <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
+              <span style={{ fontSize: 12, color: t.sub }}>{k.label}</span>
+              <k.icon size={16} color={k.c} />
+            </div>
+            <div style={{ fontFamily: mono, fontWeight: 600, fontSize: 21, color: k.c }}>{k.v}</div>
+            <div style={{ fontSize: 11, color: t.muted, marginTop: 2 }}>{k.sub}</div>
+          </Card>
+        ))}
+      </div>
+
+      {/* Таамаглал тохиргоо */}
+      <Card>
+        <button onClick={() => setOpen((o) => !o)} className="flex items-center justify-between"
+          style={{ width: "100%", border: "none", background: "none", cursor: "pointer", padding: 0 }}>
+          <div className="flex items-center" style={{ gap: 8, fontWeight: 600, fontSize: 14 }}>
+            <Settings2 size={15} color={t.green} /> Үнэ ба зардлын таамаглал
+          </div>
+          <span style={{ fontSize: 12, color: t.muted, fontFamily: mono }}>
+            Зарах үнэ: буудай {fmt(econ.price.buudai)}₮ · рапс {fmt(econ.price.raps)}₮ · зардал {fmt(opPerHa)}₮/га {open ? "▲" : "▼"}
+          </span>
+        </button>
+        {open && (
+          <div style={{ marginTop: 14, borderTop: `1px solid ${t.line}`, paddingTop: 14 }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: t.sub, marginBottom: 8 }}>Зарах үнэ (₮/кг)</div>
+            <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
+              <Field label="Улаан буудай"><input type="number" min={0} value={econ.price.buudai} onChange={(e) => setPrice("buudai", e.target.value)} style={inputStyle} /></Field>
+              <Field label="Рапс"><input type="number" min={0} value={econ.price.raps} onChange={(e) => setPrice("raps", e.target.value)} style={inputStyle} /></Field>
+            </div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: t.sub, marginBottom: 8 }}>Үйл ажиллагааны зардал (₮/га · бордооноос гадна)</div>
+            <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 12 }}>
+              {Object.keys(econ.cost).map((k) => (
+                <Field key={k} label={COST_LABELS[k]}>
+                  <input type="number" min={0} value={econ.cost[k]} onChange={(e) => setCost(k, e.target.value)} style={inputStyle} />
+                </Field>
+              ))}
+            </div>
+            <button onClick={() => setEcon(ECON_DEFAULT)} className="flex items-center" style={{ gap: 6, marginTop: 14,
+              padding: "7px 12px", borderRadius: 8, border: `1px solid ${t.line}`, background: t.panel2,
+              color: t.clay, fontFamily: sans, fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
+              <RefreshCw size={13} /> Анхдагч руу
+            </button>
+          </div>
+        )}
+      </Card>
+
+      <div className="grid" style={{ gridTemplateColumns: "1.5fr 1fr", gap: 16 }}>
+        {/* Ашиг талбайгаар */}
+        <Card>
+          <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Талбай тус бүрийн цэвэр ашиг</div>
+          <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 14 }}>сая ₮ · ногоон = ашигтай, улаан = алдагдалтай</div>
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={profitByField} margin={{ left: -10, right: 6 }}>
+              <CartesianGrid strokeDasharray="2 4" stroke={t.line} vertical={false} />
+              <XAxis dataKey="name" tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false}
+                tickFormatter={(v) => (v / 1000).toFixed(0) + "с"} />
+              <Tooltip cursor={{ fill: t.panel2 }} contentStyle={{ borderRadius: 8, border: `1px solid ${t.line}`, fontSize: 12, fontFamily: mono }}
+                formatter={(v) => [tug(v * 1000), "Ашиг"]} />
+              <Bar dataKey="profit" radius={[4, 4, 0, 0]}>
+                {profitByField.map((d, i) => <Cell key={i} fill={d.pos ? t.green : t.clay} />)}
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </Card>
+
+        {/* Зардлын бүтэц */}
+        <Card>
+          <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 14 }}>Зардлын бүтэц</div>
+          <div className="flex" style={{ flexDirection: "column", gap: 9 }}>
+            {costStruct.map((c) => {
+              const pct = tot.cost > 0 ? (c.v / tot.cost) * 100 : 0;
+              return (
+                <div key={c.label}>
+                  <div className="flex items-center justify-between" style={{ fontSize: 11.5, marginBottom: 3 }}>
+                    <span className="flex items-center" style={{ gap: 6, color: t.sub }}>
+                      <span style={{ width: 9, height: 9, borderRadius: 2, background: c.color }} /> {c.label}
+                    </span>
+                    <span style={{ fontFamily: mono, color: t.sub }}>{tug(c.v)}</span>
+                  </div>
+                  <div style={{ height: 6, background: t.panel2, borderRadius: 4, overflow: "hidden" }}>
+                    <div style={{ width: pct + "%", height: "100%", background: c.color }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ marginTop: 14, paddingTop: 12, borderTop: `1px solid ${t.line}`, fontSize: 12, fontFamily: mono, color: t.sub }}>
+            <div className="flex justify-between"><span>Бордоо</span><span>{tug(tot.fert)}</span></div>
+            <div className="flex justify-between" style={{ marginTop: 4 }}><span>Үйл ажиллагаа</span><span>{tug(tot.op)}</span></div>
+          </div>
+        </Card>
+      </div>
+
+      {/* Дэлгэрэнгүй хүснэгт */}
+      <Card pad={false}>
+        <div style={{ fontWeight: 600, fontSize: 14, padding: "16px 18px 10px" }}>Талбай бүрийн эдийн засаг</div>
+        <div style={{ overflowX: "auto", padding: "0 18px 18px" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 720, fontSize: 12 }}>
+            <thead>
+              <tr style={{ fontSize: 10.5, color: t.muted, textAlign: "right" }}>
+                <th style={{ ...th, textAlign: "left" }}>Талбай</th>
+                <th style={th}>Ургац (тн)</th><th style={th}>Орлого</th><th style={th}>Зардал</th>
+                <th style={th}>Ашиг</th><th style={th}>Маржин</th>
+                <th style={th}>Ашгийн босго (тн/га)</th><th style={th}>Ашгийн босго (₮/кг)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...rows].sort((a, b) => b.profit - a.profit).map((r) => (
+                <tr key={r.id} style={{ borderTop: `1px solid ${t.line}`, textAlign: "right", fontFamily: mono }}>
+                  <td style={{ ...td, textAlign: "left" }}>
+                    <span className="flex items-center" style={{ gap: 6 }}>
+                      <r.c.icon size={13} color={r.c.color} /> {r.id} · {r.c.short}
+                    </span>
+                  </td>
+                  <td style={td}>{fmt(r.yieldTn)}</td>
+                  <td style={td}>{tug(r.revenue)}</td>
+                  <td style={td}>{tug(r.totalCost)}</td>
+                  <td style={{ ...td, color: r.profit >= 0 ? t.green : t.clay, fontWeight: 600 }}>{tug(r.profit)}</td>
+                  <td style={{ ...td, color: r.margin >= 0 ? t.green : t.clay }}>{fmt(r.margin * 100, 0)}%</td>
+                  <td style={td}>{fmt(r.beYield, 2)}</td>
+                  <td style={td}>{fmt(r.bePrice)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <div style={{ fontSize: 10.5, fontFamily: mono, color: t.muted, lineHeight: 1.6 }}>
+        Орлого = таамаглал ургац × зарах үнэ. Зардал = бордооны тооцоо + үйл ажиллагааны зардал (га-гаар).
+        "Ашгийн босго" = алдагдалгүй ажиллахад шаардагдах хамгийн бага ургац / үнэ. Үнэ, зардлыг дээрээс тааруулна.
+      </div>
+    </div>
+  );
+}
+
 /* ─────────────────────────  AI АГРОНОМ  ───────────────────────── */
 function Advisor({ D, totals }) {
   const [q, setQ] = useState("");
@@ -930,6 +1157,180 @@ function Advisor({ D, totals }) {
         )}
       </Card>
       <style>{`.spin{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}`}</style>
+    </div>
+  );
+}
+
+/* ═══════════════════════  ТАРИАЛАЛТЫН ХУАНЛИ  ═══════════════════════ */
+// Хуурай хээрийн улаан буудай/рапсын үндсэн агротехникийн үйл ажиллагаа
+// (тарьсан өдрөөс хойших ойролцоо хоног)
+const OPS = [
+  { key: "sow",     label: "Тариалалт",                 icon: SproutIcon, off: 0,   note: "Үрийн норм, тарих гүн, хөрсний чийгийг шалга." },
+  { key: "nEarly",  label: "Үндсэн азотын тэжээл",       icon: Beaker,     off: 22,  note: "Соёолол–навчлалын үе. Мочевин тараах." },
+  { key: "herb",    label: "Хог ургамлын шүршилт",       icon: Bug,        off: 40,  note: "Бутлалтын үе. Гербицид (салхи сул өдөр)." },
+  { key: "nTop",    label: "Нэмэлт азотын тэжээл",       icon: Beaker,     off: 52,  note: "Иш сунах үе. Ургац, уургийг нэмнэ." },
+  { key: "fung",    label: "Фунгицид / өвчний хяналт",   icon: Leaf,       off: 65,  note: "Түрүүлэх үе. Навч, түрүүг хамгаална." },
+  { key: "harvest", label: "Ургац хураалт",              icon: Scissors,   off: 105, note: "Үрийн чийг ~14%-д хүрэхэд хурааж эхэл." },
+];
+
+const MON = (m) => m + "-р сар";
+function sownToDate(sown, year) {
+  const [mm, dd] = (sown || "05-10").split("-").map((x) => parseInt(x, 10));
+  return new Date(year, (mm || 5) - 1, dd || 10);
+}
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+
+function Calendar({ D }) {
+  const [filter, setFilter] = useState("active"); // active | all
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const year = today.getFullYear();
+
+  const tasks = useMemo(() => {
+    const list = [];
+    D.forEach((f) => {
+      const base = sownToDate(f.sown, year);
+      OPS.forEach((op) => {
+        const date = addDays(base, op.off);
+        const days = Math.round((date - today) / 86400000);
+        const status = days < -7 ? "past" : days <= 7 ? "now" : "soon";
+        // Талбайн төлөвөөс хамаарсан яаралтай тэмдэглэгээ
+        let urgent = false, extra = "";
+        if (op.key === "herb" && f.weed >= 45) { urgent = true; extra = " Хог ургамал өндөр (" + f.weed + "%) — яаралтай."; }
+        if ((op.key === "nEarly" || op.key === "nTop") && f.recN > 45) { urgent = true; extra = " Азот дутагдалтай (" + fmt(f.recN) + " кг/га)."; }
+        if (op.key === "fung" && f.ndvi < 0.55) { urgent = true; extra = " Эрүүл байдал сул — өвчинд болгоомжтой."; }
+        list.push({ id: f.id, crop: f.c, ha: f.ha, op, date, days, status, urgent, note: op.note + extra });
+      });
+    });
+    return list.sort((a, b) => a.date - b.date);
+  }, [D, year]);
+
+  const counts = useMemo(() => ({
+    now: tasks.filter((t) => t.status === "now").length,
+    soon: tasks.filter((t) => t.status === "soon").length,
+    urgent: tasks.filter((t) => t.urgent && t.status !== "past").length,
+  }), [tasks]);
+
+  // Идэвхтэй = өнгөрснөөс сүүлийн 2 долоо хоног + бүх ирээдүй
+  const shown = tasks.filter((t) => (filter === "all" ? true : t.days >= -14));
+
+  // Сараар бүлэглэх
+  const groups = useMemo(() => {
+    const g = {};
+    shown.forEach((t) => {
+      const key = t.date.getFullYear() + "-" + (t.date.getMonth() + 1);
+      (g[key] ||= { label: MON(t.date.getMonth() + 1), items: [] }).items.push(t);
+    });
+    return Object.entries(g).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+  }, [shown]);
+
+  const STAT = {
+    past: { c: t.muted, bg: t.panel2, label: "Өнгөрсөн" },
+    now:  { c: t.green, bg: t.greenLt, label: "Одоо хийх" },
+    soon: { c: t.wheat, bg: t.wheatLt, label: "Удахгүй" },
+  };
+  const dOfWeek = ["Ням", "Дав", "Мяг", "Лха", "Пүр", "Баа", "Бям"];
+
+  return (
+    <div className="flex" style={{ flexDirection: "column", gap: 16 }}>
+      {/* Товч тойм */}
+      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 12 }}>
+        <Card>
+          <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
+            <span style={{ fontSize: 12, color: t.sub }}>Одоо хийх</span><Clock size={16} color={t.green} />
+          </div>
+          <div style={{ fontFamily: mono, fontWeight: 600, fontSize: 24, color: t.green }}>{counts.now}</div>
+          <div style={{ fontSize: 11, color: t.muted, marginTop: 2 }}>±7 хоногт багтах ажил</div>
+        </Card>
+        <Card>
+          <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
+            <span style={{ fontSize: 12, color: t.sub }}>Удахгүй</span><CalendarDays size={16} color={t.wheat} />
+          </div>
+          <div style={{ fontFamily: mono, fontWeight: 600, fontSize: 24, color: t.wheat }}>{counts.soon}</div>
+          <div style={{ fontSize: 11, color: t.muted, marginTop: 2 }}>төлөвлөх ажил</div>
+        </Card>
+        <Card>
+          <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
+            <span style={{ fontSize: 12, color: t.sub }}>Яаралтай</span><AlertTriangle size={16} color={t.clay} />
+          </div>
+          <div style={{ fontFamily: mono, fontWeight: 600, fontSize: 24, color: counts.urgent ? t.clay : t.green }}>{counts.urgent}</div>
+          <div style={{ fontSize: 11, color: t.muted, marginTop: 2 }}>талбайн төлөвөөс шалтгаалсан</div>
+        </Card>
+      </div>
+
+      {/* Шүүлтүүр */}
+      <div className="flex items-center justify-between" style={{ flexWrap: "wrap", gap: 8 }}>
+        <div style={{ fontSize: 12, color: t.muted, fontFamily: mono }}>
+          Өнөөдөр: {today.getFullYear()}/{today.getMonth() + 1}/{today.getDate()} · {dOfWeek[today.getDay()]} гараг
+        </div>
+        <div className="flex" style={{ gap: 6 }}>
+          {[["active", "Идэвхтэй"], ["all", "Бүх улирал"]].map(([k, l]) => (
+            <button key={k} onClick={() => setFilter(k)} style={{ fontSize: 12, fontWeight: 600,
+              padding: "6px 12px", borderRadius: 8, cursor: "pointer",
+              border: `1px solid ${filter === k ? t.green : t.line}`,
+              background: filter === k ? t.greenLt : t.panel, color: filter === k ? t.green : t.sub }}>
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Хуанлийн жагсаалт */}
+      {groups.length === 0 && (
+        <Card><div style={{ fontSize: 13, color: t.muted, textAlign: "center", padding: 20 }}>Харуулах ажил алга.</div></Card>
+      )}
+      {groups.map(([key, g]) => (
+        <div key={key}>
+          <div className="flex items-center" style={{ gap: 8, margin: "4px 0 10px" }}>
+            <CalendarDays size={15} color={t.green} />
+            <span style={{ fontWeight: 700, fontSize: 14 }}>{g.label}</span>
+            <span style={{ fontSize: 11, color: t.muted, fontFamily: mono }}>· {g.items.length} ажил</span>
+          </div>
+          <div className="flex" style={{ flexDirection: "column", gap: 8 }}>
+            {g.items.map((tk, i) => {
+              const s = STAT[tk.status];
+              return (
+                <Card key={i} style={{ padding: 0, overflow: "hidden" }}>
+                  <div className="flex" style={{ alignItems: "stretch" }}>
+                    {/* Огноо */}
+                    <div className="flex" style={{ flexDirection: "column", alignItems: "center", justifyContent: "center",
+                      minWidth: 66, background: s.bg, padding: "10px 8px", borderRight: `1px solid ${t.line}` }}>
+                      <div style={{ fontFamily: mono, fontWeight: 700, fontSize: 19, color: s.c }}>{tk.date.getDate()}</div>
+                      <div style={{ fontSize: 10, color: t.muted }}>{MON(tk.date.getMonth() + 1)}</div>
+                    </div>
+                    {/* Агуулга */}
+                    <div style={{ flex: 1, padding: "11px 14px" }}>
+                      <div className="flex items-center justify-between" style={{ marginBottom: 3, flexWrap: "wrap", gap: 6 }}>
+                        <div className="flex items-center" style={{ gap: 8 }}>
+                          <tk.op.icon size={15} color={tk.urgent ? t.clay : t.green} />
+                          <span style={{ fontWeight: 600, fontSize: 13.5 }}>{tk.op.label}</span>
+                          <span style={{ fontSize: 11, fontFamily: mono, color: t.sub,
+                            background: t.panel2, borderRadius: 5, padding: "1px 6px" }}>
+                            <tk.crop.icon size={10} style={{ verticalAlign: -1 }} /> {tk.id} · {tk.ha}га
+                          </span>
+                          {tk.urgent && tk.status !== "past" && (
+                            <span style={{ fontSize: 10, fontWeight: 700, color: t.clay,
+                              background: t.clayLt, borderRadius: 5, padding: "1px 6px" }}>ЯАРАЛТАЙ</span>
+                          )}
+                        </div>
+                        <span style={{ fontSize: 10.5, fontWeight: 600, color: s.c }}>
+                          {s.label}{tk.status === "now" && tk.days !== 0 ? ` (${tk.days > 0 ? tk.days + " хоногт" : Math.abs(tk.days) + " хоног хэтэрсэн"})` : ""}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 11.5, color: t.sub, lineHeight: 1.5 }}>{tk.note}</div>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+
+      <div style={{ fontSize: 10.5, fontFamily: mono, color: t.muted, lineHeight: 1.6 }}>
+        Огноог тарьсан өдрөөс агротехникийн ойролцоо хугацаагаар тооцно. "Яаралтай" тэмдэглэгээ нь тухайн
+        талбайн одоогийн төлөв (хог ургамал, азотын дутагдал, эрүүл байдал)-өөс автоматаар үүснэ. Бодит
+        хугацааг цаг агаар, хөрсний байдалд тааруулж тохируул.
+      </div>
     </div>
   );
 }
