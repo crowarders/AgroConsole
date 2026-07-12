@@ -1,12 +1,14 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
   RadialBarChart, RadialBar, PolarAngleAxis,
+  ComposedChart, Line, Area,
 } from "recharts";
 import {
   LayoutDashboard, Sprout, Droplets, Bug, TrendingUp, Sparkles, AlertTriangle,
   Wheat, Leaf, CheckCircle2, Loader2, Send, Beaker, CloudRain, MapPin, Ruler,
   Plane, Upload, Crosshair, MapPinned, X, Settings2, Plus, Trash2, Copy,
+  Snowflake, Wind, Sun, Thermometer, RefreshCw,
 } from "lucide-react";
 
 /* ─────────────────────────  ТӨРХ (theme)  ───────────────────────── */
@@ -150,10 +152,34 @@ const Ring = ({ value, size = 68, color, label }) => {
 };
 
 /* ─────────────────────────  ГОЛ АПП  ───────────────────────── */
+const STORE_KEY = "agroconsole.fields.v1";
+
+function loadFields() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return SEED;
+    const arr = JSON.parse(raw);
+    if (Array.isArray(arr) && arr.length && arr.every((f) => f.id && CROP[f.crop])) return arr;
+  } catch (e) { /* эвдэрсэн өгөгдөл — жишиг рүү буцна */ }
+  return SEED;
+}
+
 export default function App() {
   const [tab, setTab] = useState("dash");
   const [selId, setSelId] = useState(null);
-  const [fields, setFields] = useState(SEED);
+  const [fields, setFields] = useState(loadFields);
+
+  // Талбайн өгөгдлийг хөтчид хадгалж, дараагийн удаа сэргээнэ
+  useEffect(() => {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(fields)); } catch (e) { /* багтаамж дүүрсэн */ }
+  }, [fields]);
+
+  const resetFields = () => {
+    if (typeof window !== "undefined" &&
+        !window.confirm("Бүх талбайн өгөгдлийг жишиг рүү буцаах уу? Таны оруулсан мэдээлэл устана.")) return;
+    setFields(SEED);
+    setSelId(null);
+  };
 
   const applyNdvi = (updates) => // updates: { fieldId: ndvi }
     setFields((prev) => prev.map((f) => (updates[f.id] != null ? { ...f, ndvi: updates[f.id] } : f)));
@@ -180,6 +206,7 @@ export default function App() {
     { k: "fert", label: "Бордоо", icon: Beaker },
     { k: "weed", label: "Хог ургамал", icon: Bug },
     { k: "yield", label: "Ургацын таамаглал", icon: TrendingUp },
+    { k: "weather", label: "Цаг агаар", icon: CloudRain },
     { k: "drone", label: "АгроДрон", icon: Plane },
     { k: "ai", label: "AI агроном", icon: Sparkles },
   ];
@@ -245,11 +272,12 @@ export default function App() {
 
         <main style={{ padding: "22px 0 60px" }}>
           {tab === "dash" && <Dashboard D={D} totals={totals} go={(id) => { setSelId(id); setTab("fields"); }} />}
-          {tab === "setup" && <FieldSetup fields={fields} setFields={setFields} goNext={() => setTab("dash")} />}
+          {tab === "setup" && <FieldSetup fields={fields} setFields={setFields} onReset={resetFields} goNext={() => setTab("dash")} />}
           {tab === "fields" && <Fields D={D} sel={sel} setSel={setSelId} />}
           {tab === "fert" && <Fertilizer D={D} totals={totals} />}
           {tab === "weed" && <Weeds D={D} />}
           {tab === "yield" && <Yield D={D} totals={totals} />}
+          {tab === "weather" && <Weather fields={fields} />}
           {tab === "drone" && <Drone D={D} fields={fields} applyNdvi={applyNdvi} />}
           {tab === "ai" && <Advisor D={D} totals={totals} />}
         </main>
@@ -479,7 +507,7 @@ function makeField(i, id, ha, crop) {
   return { id, crop, ha, stage: STAGES[1], sown: "05-10", ...defaultStats(crop), ...gridLatLng(i) };
 }
 
-function FieldSetup({ fields, setFields, goNext }) {
+function FieldSetup({ fields, setFields, onReset, goNext }) {
   const [numF, setNumF] = useState(String(fields.length || 5));
   const [totalHa, setTotalHa] = useState(String(fields.reduce((s, f) => s + f.ha, 0) || 500));
   const [cropMix, setCropMix] = useState("buudai"); // buudai | raps | mix
@@ -517,6 +545,9 @@ function FieldSetup({ fields, setFields, goNext }) {
         <div style={{ fontSize: 12, color: t.sub, lineHeight: 1.6 }}>
           Доор хурдан үүсгэгчээр эхлээд, дараа нь доод жагсаалтад талбай бүрийг нэрлэж, гараар нарийвчилж болно.
           Бүх тооцоо (бордоо, хог ургамал, ургацын таамаглал) энд оруулсан га-гаар автоматаар шинэчлэгдэнэ.
+        </div>
+        <div className="flex items-center" style={{ gap: 6, fontSize: 11, fontFamily: mono, color: t.green, marginTop: 8 }}>
+          <CheckCircle2 size={13} /> Таны өгөгдөл энэ хөтчид автоматаар хадгалагдана.
         </div>
       </Card>
 
@@ -617,11 +648,18 @@ function FieldSetup({ fields, setFields, goNext }) {
         зургаар шинэчлэх боломжтой.
       </div>
 
-      <button onClick={goNext} className="flex items-center justify-center" style={{ gap: 7, padding: "12px",
-        borderRadius: 10, border: "none", background: t.green, color: "#fff", fontFamily: sans,
-        fontWeight: 600, fontSize: 14, cursor: "pointer" }}>
-        Хяналтын самбар руу үргэлжлүүлэх →
-      </button>
+      <div className="flex" style={{ gap: 10 }}>
+        <button onClick={onReset} className="flex items-center justify-center" style={{ gap: 7, padding: "12px 16px",
+          borderRadius: 10, border: `1px solid ${t.line}`, background: t.panel, color: t.clay, fontFamily: sans,
+          fontWeight: 600, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" }}>
+          <RefreshCw size={14} /> Жишиг рүү
+        </button>
+        <button onClick={goNext} className="flex items-center justify-center" style={{ flex: 1, gap: 7, padding: "12px",
+          borderRadius: 10, border: "none", background: t.green, color: "#fff", fontFamily: sans,
+          fontWeight: 600, fontSize: 14, cursor: "pointer" }}>
+          Хяналтын самбар руу үргэлжлүүлэх →
+        </button>
+      </div>
     </div>
   );
 }
@@ -895,6 +933,274 @@ function Advisor({ D, totals }) {
     </div>
   );
 }
+
+/* ═══════════════════════  ЦАГ АГААР  ═══════════════════════ */
+
+// WMO цаг агаарын код → монгол тайлбар, эмож
+function wmo(code) {
+  const m = {
+    0: ["Цэлмэг", "☀️"], 1: ["Багавтар үүлтэй", "🌤️"], 2: ["Үүлшинэ", "⛅"], 3: ["Бүрхэг", "☁️"],
+    45: ["Манан", "🌫️"], 48: ["Хярууны манан", "🌫️"],
+    51: ["Шиврээ бороо", "🌦️"], 53: ["Шиврээ бороо", "🌦️"], 55: ["Их шиврээ", "🌧️"],
+    61: ["Бага зэрэг бороо", "🌦️"], 63: ["Бороо", "🌧️"], 65: ["Их бороо", "🌧️"],
+    66: ["Хүйтэн бороо", "🌧️"], 67: ["Их хүйтэн бороо", "🌧️"],
+    71: ["Бага цас", "🌨️"], 73: ["Цас", "🌨️"], 75: ["Их цас", "❄️"], 77: ["Цасан ширхэг", "🌨️"],
+    80: ["Аадар бороо", "🌦️"], 81: ["Аадар бороо", "🌧️"], 82: ["Хүчтэй аадар", "⛈️"],
+    85: ["Цасан аадар", "🌨️"], 86: ["Их цасан аадар", "❄️"],
+    95: ["Аянга цахилгаан", "⛈️"], 96: ["Мөндөртэй аянга", "⛈️"], 99: ["Хүчтэй мөндөр", "⛈️"],
+  };
+  return m[code] || ["—", "🌡️"];
+}
+
+const WEEKDAY = ["Ням", "Дав", "Мяг", "Лха", "Пүр", "Баа", "Бям"];
+function dayLabel(iso, i) {
+  if (i === 0) return "Өнөөдөр";
+  if (i === 1) return "Маргааш";
+  const d = new Date(iso + "T00:00:00");
+  return WEEKDAY[d.getDay()] + " " + (d.getMonth() + 1) + "/" + d.getDate();
+}
+
+function Weather({ fields }) {
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState(true);
+  const [err, setErr] = useState("");
+
+  // Талбайнуудын төвийн координат (эсвэл Сэлэнгэ/Дархан бүсийн анхдагч)
+  const loc = useMemo(() => {
+    const withGps = fields.filter((f) => f.lat != null && f.lng != null);
+    if (!withGps.length) return { lat: 49.62, lng: 105.90 };
+    return {
+      lat: withGps.reduce((s, f) => s + f.lat, 0) / withGps.length,
+      lng: withGps.reduce((s, f) => s + f.lng, 0) / withGps.length,
+    };
+  }, [fields]);
+
+  async function load() {
+    setBusy(true); setErr("");
+    try {
+      const url = "https://api.open-meteo.com/v1/forecast?latitude=" + loc.lat.toFixed(3) +
+        "&longitude=" + loc.lng.toFixed(3) +
+        "&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,weather_code" +
+        "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max" +
+        "&timezone=Asia%2FUlaanbaatar&forecast_days=7&wind_speed_unit=ms";
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("http " + res.status);
+      setData(await res.json());
+    } catch (e) {
+      setErr("Цаг агаарын мэдээ авахад алдаа гарлаа. Интернэт холболтоо шалгаад дахин оролдоно уу.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [loc.lat, loc.lng]);
+
+  const days = useMemo(() => {
+    if (!data?.daily) return [];
+    const d = data.daily;
+    return d.time.map((iso, i) => ({
+      iso, i,
+      label: dayLabel(iso, i),
+      code: d.weather_code[i],
+      tmax: d.temperature_2m_max[i],
+      tmin: d.temperature_2m_min[i],
+      precip: d.precipitation_sum[i] ?? 0,
+      pprob: d.precipitation_probability_max[i] ?? 0,
+      wind: d.wind_speed_10m_max[i] ?? 0,
+    }));
+  }, [data]);
+
+  // Агрономийн анхааруулга
+  const advisories = useMemo(() => {
+    if (!days.length) return [];
+    const list = [];
+    const totalPrecip = days.reduce((s, d) => s + d.precip, 0);
+    const frostDays = days.filter((d) => d.tmin <= 0);
+    const sprayDays = days.filter((d) => d.wind < 5 && d.pprob < 40 && d.precip < 1);
+    const rainDays = days.filter((d) => d.precip >= 10);
+    const windDays = days.filter((d) => d.wind >= 8);
+
+    if (frostDays.length)
+      list.push({ tone: "crit", icon: Snowflake,
+        title: "Хярууны эрсдэл",
+        text: frostDays.map((d) => d.label + " (" + fmt(d.tmin, 0) + "°)").join(", ") +
+          " — цантах магадлалтай. Соёолол/цэцэглэлтийн үед онцгой болгоомжил." });
+
+    list.push({ tone: totalPrecip < 8 ? "warn" : "ok", icon: Droplets,
+      title: "7 хоногийн хур тунадас: " + fmt(totalPrecip, 1) + " мм",
+      text: totalPrecip < 8
+        ? "Хуурайших хандлагатай. Чийгийн нөөцөө хэмнэ, шаардлагатай бол усалгаа төлөвл."
+        : "Тохиромжтой хур тунадас хүлээгдэж байна. Азотын бордоог борооны өмнө тарааж болно." });
+
+    if (sprayDays.length)
+      list.push({ tone: "ok", icon: Wind,
+        title: "Шүршилтэнд тохиромжтой өдрүүд",
+        text: sprayDays.map((d) => d.label).join(", ") +
+          " — салхи сул (<5 м/с), бороогүй. Гербицид/фунгицид шүршихэд тохиромжтой." });
+    else
+      list.push({ tone: "warn", icon: Wind,
+        title: "Шүршилтэнд тохиромжгүй долоо хоног",
+        text: "Салхи ихтэй эсвэл бороотой. Дрейф (хий зөөгдөлт)-ээс сэргийлж шүршилтийг хойшлуул." });
+
+    if (rainDays.length)
+      list.push({ tone: "warn", icon: CloudRain,
+        title: "Их бороо хүлээгдэж байна",
+        text: rainDays.map((d) => d.label + " (" + fmt(d.precip, 0) + "мм)").join(", ") +
+          " — талбайн ажлыг урьдчилан төлөвлө, машин механизмын зөөлөн хөрсний эрсдэлийг тооц." });
+
+    if (windDays.length)
+      list.push({ tone: "warn", icon: Wind,
+        title: "Салхи ихтэй өдрүүд",
+        text: windDays.map((d) => d.label + " (" + fmt(d.wind, 0) + "м/с)").join(", ") + " — шүршилт, тоос хийсэлтээс болгоомжил." });
+
+    return list;
+  }, [days]);
+
+  const cur = data?.current;
+  const chartData = days.map((d) => ({
+    name: d.label.replace("Өнөөдөр", "Өнөөдөр").slice(0, 6),
+    precip: +d.precip.toFixed(1), tmax: Math.round(d.tmax), tmin: Math.round(d.tmin),
+  }));
+
+  const TONE = {
+    ok:   { c: t.green, bg: t.greenLt },
+    warn: { c: t.wheat, bg: t.wheatLt },
+    crit: { c: t.clay,  bg: t.clayLt },
+  };
+
+  return (
+    <div className="flex" style={{ flexDirection: "column", gap: 16 }}>
+      {/* Толгой + одоогийн байдал */}
+      <Card>
+        <div className="flex items-center justify-between" style={{ flexWrap: "wrap", gap: 12 }}>
+          <div className="flex items-center" style={{ gap: 12 }}>
+            <div style={{ fontSize: 34 }}>{cur ? wmo(cur.weather_code)[1] : "🌡️"}</div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 15 }}>
+                Тариалангийн бүс · {loc.lat.toFixed(2)}, {loc.lng.toFixed(2)}
+              </div>
+              <div style={{ fontSize: 12, color: t.muted, fontFamily: mono }}>
+                {busy ? "Ачааллаж байна..." : cur ? wmo(cur.weather_code)[0] : "—"}
+                {cur && ` · Чийгшил ${fmt(cur.relative_humidity_2m)}%`}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center" style={{ gap: 18 }}>
+            {cur && (
+              <>
+                <Metric icon={Thermometer} c={t.clay} v={fmt(cur.temperature_2m, 0) + "°"} l="Одоо" />
+                <Metric icon={Droplets} c={t.sky} v={fmt(cur.precipitation, 1) + "мм"} l="Тунадас" />
+                <Metric icon={Wind} c={t.olive} v={fmt(cur.wind_speed_10m, 0) + "м/с"} l="Салхи" />
+              </>
+            )}
+            <button onClick={load} disabled={busy} className="flex items-center" style={{ gap: 6,
+              padding: "8px 12px", borderRadius: 9, border: `1px solid ${t.line}`, background: t.panel2,
+              color: t.green, fontFamily: sans, fontSize: 12.5, fontWeight: 600, cursor: busy ? "default" : "pointer" }}>
+              <RefreshCw size={13} className={busy ? "spin" : ""} /> Шинэчлэх
+            </button>
+          </div>
+        </div>
+      </Card>
+
+      {err && (
+        <Card style={{ background: t.clayLt, borderColor: t.clay }}>
+          <div className="flex items-center" style={{ gap: 8, color: t.clay, fontSize: 13 }}>
+            <AlertTriangle size={16} /> {err}
+          </div>
+        </Card>
+      )}
+
+      {busy && !data && (
+        <Card>
+          <div className="flex items-center justify-center" style={{ gap: 8, color: t.sub, fontSize: 13, padding: 30 }}>
+            <Loader2 size={16} className="spin" /> Open-Meteo-оос 7 хоногийн мэдээ татаж байна...
+          </div>
+        </Card>
+      )}
+
+      {days.length > 0 && (
+        <>
+          {/* 7 хоногийн карт */}
+          <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 10 }}>
+            {days.map((d) => {
+              const [desc, emo] = wmo(d.code);
+              const frost = d.tmin <= 0;
+              return (
+                <Card key={d.iso} style={{ padding: 13, borderColor: frost ? t.clay : t.line }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: t.sub, marginBottom: 6 }}>{d.label}</div>
+                  <div style={{ fontSize: 26, marginBottom: 4 }}>{emo}</div>
+                  <div style={{ fontSize: 10.5, color: t.muted, marginBottom: 8, minHeight: 26, lineHeight: 1.25 }}>{desc}</div>
+                  <div className="flex items-center" style={{ gap: 6, fontFamily: mono, marginBottom: 5 }}>
+                    <span style={{ fontSize: 15, fontWeight: 700, color: t.ink }}>{fmt(d.tmax, 0)}°</span>
+                    <span style={{ fontSize: 12, color: frost ? t.clay : t.muted }}>{fmt(d.tmin, 0)}°</span>
+                    {frost && <Snowflake size={12} color={t.clay} />}
+                  </div>
+                  <div className="flex items-center justify-between" style={{ fontSize: 10.5, fontFamily: mono, color: t.sky }}>
+                    <span className="flex items-center" style={{ gap: 3 }}><Droplets size={11} />{fmt(d.precip, 1)}мм</span>
+                    <span style={{ color: t.muted }}>{fmt(d.pprob, 0)}%</span>
+                  </div>
+                  <div className="flex items-center" style={{ gap: 3, fontSize: 10.5, fontFamily: mono, color: t.olive, marginTop: 3 }}>
+                    <Wind size={11} />{fmt(d.wind, 0)} м/с
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+
+          {/* График */}
+          <Card>
+            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Хур тунадас ба температур</div>
+            <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 14 }}>багана = тунадас (мм) · шугам = өдрийн их/бага температур (°C)</div>
+            <ResponsiveContainer width="100%" height={250}>
+              <ComposedChart data={chartData} margin={{ left: -18, right: 6 }}>
+                <CartesianGrid strokeDasharray="2 4" stroke={t.line} vertical={false} />
+                <XAxis dataKey="name" tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
+                <YAxis yAxisId="p" tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
+                <YAxis yAxisId="t" orientation="right" tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
+                <Tooltip cursor={{ fill: t.panel2 }} contentStyle={{ borderRadius: 8, border: `1px solid ${t.line}`, fontSize: 12, fontFamily: mono }} />
+                <Bar yAxisId="p" dataKey="precip" fill={t.sky} radius={[4, 4, 0, 0]} name="Тунадас (мм)" />
+                <Line yAxisId="t" type="monotone" dataKey="tmax" stroke={t.clay} strokeWidth={2} dot={{ r: 2 }} name="Их темп (°)" />
+                <Line yAxisId="t" type="monotone" dataKey="tmin" stroke={t.sky} strokeWidth={2} strokeDasharray="4 3" dot={{ r: 2 }} name="Бага темп (°)" />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </Card>
+
+          {/* Агрономийн зөвлөмж */}
+          <Card>
+            <div className="flex items-center" style={{ gap: 7, fontWeight: 600, fontSize: 14, marginBottom: 12 }}>
+              <Sparkles size={15} color={t.green} /> Агрономийн анхааруулга
+            </div>
+            <div className="flex" style={{ flexDirection: "column", gap: 9 }}>
+              {advisories.map((a, i) => (
+                <div key={i} className="flex" style={{ gap: 11, background: TONE[a.tone].bg,
+                  borderRadius: 10, padding: "11px 13px", borderLeft: `3px solid ${TONE[a.tone].c}` }}>
+                  <a.icon size={16} color={TONE[a.tone].c} style={{ flexShrink: 0, marginTop: 1 }} />
+                  <div>
+                    <div style={{ fontSize: 12.5, fontWeight: 600, color: t.ink }}>{a.title}</div>
+                    <div style={{ fontSize: 11.5, color: t.sub, marginTop: 2, lineHeight: 1.5 }}>{a.text}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </>
+      )}
+
+      <div style={{ fontSize: 10.5, fontFamily: mono, color: t.muted, lineHeight: 1.6 }}>
+        Эх сурвалж: Open-Meteo (үнэгүй). Координатыг талбайнуудын дунджаар авна. Бодит шийдвэрт орон нутгийн
+        цаг уурын мэдээ болон агрономичийн зөвлөгөөг нэмж тулгуурлана.
+      </div>
+    </div>
+  );
+}
+
+const Metric = ({ icon: I, c, v, l }) => (
+  <div style={{ textAlign: "center" }}>
+    <I size={15} color={c} style={{ margin: "0 auto 2px" }} />
+    <div style={{ fontFamily: mono, fontWeight: 700, fontSize: 15, color: t.ink }}>{v}</div>
+    <div style={{ fontSize: 9.5, color: t.muted }}>{l}</div>
+  </div>
+);
 
 /* ═══════════════════════  АГРОДРОН МОДУЛЬ  ═══════════════════════ */
 
