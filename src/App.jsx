@@ -40,24 +40,65 @@ const PRICE = { urea: 1500, dap: 2350, kcl: 1850 };
 
 // Талбайн эх өгөгдөл (lat/lng — Сэлэнгэ/Дархан тариалангийн бүс)
 const SEED = [
-  { id: "А-1", crop: "buudai", ha: 145, stage: "Түрүүлэх",   n: 22, p: 14, k: 180, weed: 18, ndvi: 0.72, moist: 58, sown: "05-08", lat: 49.680, lng: 105.880 },
-  { id: "А-2", crop: "buudai", ha: 120, stage: "Навчлах",     n: 12, p: 9,  k: 150, weed: 52, ndvi: 0.51, moist: 41, sown: "05-11", lat: 49.660, lng: 105.910 },
-  { id: "А-3", crop: "buudai", ha: 160, stage: "Дүүрэх",       n: 30, p: 18, k: 210, weed: 9,  ndvi: 0.79, moist: 63, sown: "05-05", lat: 49.690, lng: 105.950 },
-  { id: "Б-1", crop: "raps",   ha: 95,  stage: "Бутлах",       n: 15, p: 11, k: 120, weed: 38, ndvi: 0.64, moist: 49, sown: "05-14", lat: 49.640, lng: 105.860 },
-  { id: "Б-2", crop: "buudai", ha: 130, stage: "Соёолол",      n: 9,  p: 7,  k: 140, weed: 61, ndvi: 0.44, moist: 37, sown: "05-19", lat: 49.620, lng: 105.900 },
-  { id: "Б-3", crop: "buudai", ha: 110, stage: "Түрүүлэх",     n: 25, p: 15, k: 175, weed: 21, ndvi: 0.70, moist: 55, sown: "05-09", lat: 49.630, lng: 105.940 },
-  { id: "В-1", crop: "raps",   ha: 105, stage: "Цэцэглэх",      n: 20, p: 13, k: 160, weed: 12, ndvi: 0.75, moist: 60, sown: "05-06", lat: 49.600, lng: 105.870 },
-  { id: "В-2", crop: "buudai", ha: 175, stage: "Навчлах",       n: 14, p: 10, k: 145, weed: 44, ndvi: 0.57, moist: 44, sown: "05-12", lat: 49.590, lng: 105.920 },
-  { id: "В-3", crop: "buudai", ha: 90,  stage: "Дүүрэх",         n: 28, p: 17, k: 195, weed: 7,  ndvi: 0.81, moist: 66, sown: "05-04", lat: 49.610, lng: 105.970 },
-  { id: "Г-1", crop: "buudai", ha: 135, stage: "Түрүүлэх",       n: 19, p: 12, k: 168, weed: 29, ndvi: 0.68, moist: 52, sown: "05-10", lat: 49.570, lng: 105.850 },
-  { id: "Г-2", crop: "raps",   ha: 80,  stage: "Бутлах",          n: 10, p: 8,  k: 110, weed: 55, ndvi: 0.49, moist: 39, sown: "05-16", lat: 49.560, lng: 105.900 },
-  { id: "Г-3", crop: "buudai", ha: 100, stage: "Навчлах",         n: 16, p: 11, k: 155, weed: 33, ndvi: 0.62, moist: 47, sown: "05-13", lat: 49.550, lng: 105.950 },
-  { id: "Д-1", crop: "buudai", ha: 155, stage: "Дүүрэх",           n: 27, p: 16, k: 200, weed: 11, ndvi: 0.77, moist: 61, sown: "05-05", lat: 49.580, lng: 105.990 },
-  { id: "Д-2", crop: "raps",   ha: 70,  stage: "Цэцэглэх",          n: 18, p: 12, k: 135, weed: 24, ndvi: 0.71, moist: 56, sown: "05-07", lat: 49.540, lng: 105.880 },
+  { id: "А-1", crop: "buudai", ha: 145, n: 22, p: 14, k: 180, weed: 18, ndvi: 0.72, moist: 58, sown: "05-08", lat: 49.680, lng: 105.880 },
+  { id: "А-2", crop: "buudai", ha: 120, n: 12, p: 9,  k: 150, weed: 52, ndvi: 0.51, moist: 41, sown: "05-11", lat: 49.660, lng: 105.910 },
+  { id: "А-3", crop: "buudai", ha: 160, n: 30, p: 18, k: 210, weed: 9,  ndvi: 0.79, moist: 63, sown: "05-05", lat: 49.690, lng: 105.950 },
+  { id: "Б-1", crop: "raps",   ha: 95,  n: 15, p: 11, k: 120, weed: 38, ndvi: 0.64, moist: 49, sown: "05-14", lat: 49.640, lng: 105.860 },
+  { id: "Б-2", crop: "buudai", ha: 130, n: 9,  p: 7,  k: 140, weed: 61, ndvi: 0.44, moist: 37, sown: "05-19", lat: 49.620, lng: 105.900 },
+  { id: "Б-3", crop: "buudai", ha: 110, n: 25, p: 15, k: 175, weed: 21, ndvi: 0.70, moist: 55, sown: "05-09", lat: 49.630, lng: 105.940 },
+  { id: "В-1", crop: "raps",   ha: 105, n: 20, p: 13, k: 160, weed: 12, ndvi: 0.75, moist: 60, sown: "05-06", lat: 49.600, lng: 105.870 },
+  { id: "В-2", crop: "buudai", ha: 175, n: 14, p: 10, k: 145, weed: 44, ndvi: 0.57, moist: 44, sown: "05-12", lat: 49.590, lng: 105.920 },
+  { id: "В-3", crop: "buudai", ha: 90,  n: 28, p: 17, k: 195, weed: 7,  ndvi: 0.81, moist: 66, sown: "05-04", lat: 49.610, lng: 105.970 },
+  { id: "Г-1", crop: "buudai", ha: 135, n: 19, p: 12, k: 168, weed: 29, ndvi: 0.68, moist: 52, sown: "05-10", lat: 49.570, lng: 105.850 },
+  { id: "Г-2", crop: "raps",   ha: 80,  n: 10, p: 8,  k: 110, weed: 55, ndvi: 0.49, moist: 39, sown: "05-16", lat: 49.560, lng: 105.900 },
+  { id: "Г-3", crop: "buudai", ha: 100, n: 16, p: 11, k: 155, weed: 33, ndvi: 0.62, moist: 47, sown: "05-13", lat: 49.550, lng: 105.950 },
+  { id: "Д-1", crop: "buudai", ha: 155, n: 27, p: 16, k: 200, weed: 11, ndvi: 0.77, moist: 61, sown: "05-05", lat: 49.580, lng: 105.990 },
+  { id: "Д-2", crop: "raps",   ha: 70,  n: 18, p: 12, k: 135, weed: 24, ndvi: 0.71, moist: 56, sown: "05-07", lat: 49.540, lng: 105.880 },
 ];
+
+/* ─────────────────────────  УРГАЛТЫН ҮЕ ШАТ (цаг хугацаагаар)  ─────────────────────────
+   Тарьсан өдрөөс хойших хоногоор (DAS) тооцож, буудай/рапс тус бүрийн жинхэнэ
+   агротехникийн дарааллаар үе шатыг автоматаар тодорхойлно. */
+const GROWTH = {
+  buudai: [
+    { key: "germ", label: "Соёолол",       from: 0,  to: 10  },
+    { key: "leaf", label: "Ургах/Навчлах", from: 10, to: 25  },
+    { key: "till", label: "Бутлах",        from: 25, to: 40  },
+    { key: "stem", label: "Иш сунах",      from: 40, to: 55  },
+    { key: "head", label: "Түрүүлэх",      from: 55, to: 70  },
+    { key: "flow", label: "Цэцэглэх",      from: 70, to: 80  },
+    { key: "fill", label: "Дүүрэх",        from: 80, to: 95  },
+    { key: "ripe", label: "Боловсрох",     from: 95, to: 108 },
+  ],
+  raps: [
+    { key: "germ", label: "Соёолол",       from: 0,  to: 10  },
+    { key: "leaf", label: "Ургах (розетка)", from: 10, to: 25 },
+    { key: "stem", label: "Ишлэх",         from: 25, to: 40  },
+    { key: "bud",  label: "Дэлбээлэх",     from: 40, to: 52  },
+    { key: "flow", label: "Цэцэглэх",      from: 52, to: 68  },
+    { key: "pod",  label: "Буурцаглах",    from: 68, to: 90  },
+    { key: "ripe", label: "Боловсрох",     from: 90, to: 102 },
+  ],
+};
+const HARVEST_DAS = { buudai: 108, raps: 102 };
+
+function growthInfo(sown, crop) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const base = sownToDate(sown, today.getFullYear());
+  const das = Math.round((today - base) / 86400000);
+  const stages = GROWTH[crop] || GROWTH.buudai;
+  const harvestDas = HARVEST_DAS[crop] ?? 105;
+  if (das < 0) return { label: "Тарилтын өмнө", das, pct: 0, idx: -1, stages, harvestDas };
+  if (das >= harvestDas) return { label: "Хураалтад бэлэн", das, pct: 100, idx: stages.length, stages, harvestDas };
+  const idx = stages.findIndex((s) => das >= s.from && das < s.to);
+  const cur = idx >= 0 ? stages[idx] : stages[stages.length - 1];
+  const pct = clamp((das / harvestDas) * 100, 0, 100);
+  return { label: cur.label, das, pct, idx, stages, harvestDas };
+}
 
 function derive(f) {
   const c = CROP[f.crop];
+  const growth = growthInfo(f.sown, f.crop);
   // Хөрсний бэлэн шимт бодис (кг/га, ойролцоо)
   const nAvail = f.n * 2.0, pAvail = f.p * 1.6, kAvail = f.k * 0.9;
   // Хэрэгцээ
@@ -100,7 +141,7 @@ function derive(f) {
     ? "Өргөн навчтанд 2,4-Д / МЦПА бүлэг; үетэнд феноксапроп-п-этил."
     : "Рапсад үетэн зэрлэгт клетодим / пропаквизафоп бүлэг.";
 
-  return { ...f, c, nAvail, pAvail, kAvail, nNeed, pNeed, kNeed, recN, recP, recK,
+  return { ...f, c, growth, nAvail, pAvail, kAvail, nNeed, pNeed, kNeed, recN, recP, recK,
     urea, dap, kcl, ureaT, dapT, kclT, cost, yieldPred, yieldPot, yieldTn,
     healthF, nutF, weedF, moistF, flags, status, weedLvl, weedAdvice, herb };
 }
@@ -400,7 +441,7 @@ function Fields({ D, sel, setSel }) {
                   color: STATUS[f.status].c, background: STATUS[f.status].bg }}>{STATUS[f.status].label}</span>
               </div>
               <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 11 }}>
-                {f.c.label} · {f.ha} га · {f.stage}
+                {f.c.label} · {f.ha} га · {f.growth.label}
               </div>
               <NPKBar label="N (азот)" avail={f.nAvail} need={f.nNeed} color={t.green} />
               <NPKBar label="P (фосфор)" avail={f.pAvail} need={f.pNeed} color={t.olive} />
@@ -433,7 +474,7 @@ function FieldDetail({ f, onClose }) {
       </div>
 
       <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
-        {[["Тариалан", f.c.label], ["Талбай", f.ha + " га"], ["Өсөлтийн үе", f.stage],
+        {[["Тариалан", f.c.label], ["Талбай", f.ha + " га"], ["Өсөлтийн үе", f.growth.label],
           ["Тарьсан", "V/" + f.sown.split("-")[1]], ["Чийгшил", f.moist + "%"], ["Хог ургамал", f.weed + "%"]]
           .map(([k, v]) => (
             <div key={k} style={{ background: t.panel2, borderRadius: 9, padding: "8px 10px" }}>
@@ -442,6 +483,8 @@ function FieldDetail({ f, onClose }) {
             </div>
           ))}
       </div>
+
+      <GrowthTimeline growth={f.growth} />
 
       <div className="flex items-center" style={{ gap: 14, marginBottom: 16 }}>
         <Ring value={f.ndvi * 100} color={t.olive} label="эрүүл" />
@@ -469,6 +512,42 @@ function FieldDetail({ f, onClose }) {
   );
 }
 
+// Тарилтаас хураалт хүртэлх ургалтын үе шатыг хугацаагаар харуулах тэнхлэг
+function GrowthTimeline({ growth }) {
+  const daysLeft = Math.max(0, growth.harvestDas - growth.das);
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <SubTitle icon={CalendarDays} text="Ургалтын үе шат (цаг хугацаагаар)" />
+      <div style={{ fontSize: 11, color: t.muted, marginBottom: 8 }}>
+        {growth.das >= 0
+          ? `Тарьснаас хойш ${growth.das} хоног · хураалт хүртэл ойролцоогоор ${daysLeft} хоног үлдсэн`
+          : "Тарилт хараахан болоогүй"}
+      </div>
+      <div style={{ position: "relative", height: 7, background: t.panel2, borderRadius: 4, marginBottom: 9 }}>
+        <div style={{ position: "absolute", left: 0, top: 0, height: "100%", width: growth.pct + "%",
+          background: t.green, borderRadius: 4 }} />
+        {growth.stages.map((s, i) => (
+          <div key={i} title={s.label} style={{ position: "absolute",
+            left: clamp((s.from / growth.harvestDas) * 100, 0, 100) + "%", top: -2,
+            width: 2, height: 11, background: t.panel }} />
+        ))}
+      </div>
+      <div className="flex" style={{ flexWrap: "wrap", gap: 5 }}>
+        {growth.stages.map((s, i) => {
+          const on = i === growth.idx;
+          return (
+            <span key={i} style={{ fontSize: 10, padding: "3px 8px", borderRadius: 20,
+              background: on ? t.greenLt : t.panel2, color: on ? t.green : t.muted,
+              fontWeight: on ? 700 : 500, border: `1px solid ${on ? t.green : "transparent"}` }}>
+              {s.label}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 const SubTitle = ({ icon: I, text, noMargin }) => (
   <div className="flex items-center" style={{ gap: 6, fontWeight: 600, fontSize: 12.5,
     color: t.ink, margin: noMargin ? 0 : "4px 0 8px" }}>
@@ -486,7 +565,6 @@ const RecRow = ({ label, v, color }) => (
 );
 
 /* ─────────────────────────  ТАЛБАЙН ТОХИРГОО  ───────────────────────── */
-const STAGES = ["Соёолол", "Түрүүлэх", "Навчлах", "Бутлах", "Дүүрэх", "Цэцэглэх"];
 
 // Тариалангийн төрлөөр дундаж (анхны) үзүүлэлт — хэрэглэгч дараа нь тааруулж болно
 function defaultStats(crop) {
@@ -509,7 +587,7 @@ function nextId(existing) {
 }
 
 function makeField(i, id, ha, crop) {
-  return { id, crop, ha, stage: STAGES[1], sown: "05-10", ...defaultStats(crop), ...gridLatLng(i) };
+  return { id, crop, ha, sown: "05-10", ...defaultStats(crop), ...gridLatLng(i) };
 }
 
 function FieldSetup({ fields, setFields, onReset, goNext }) {
@@ -597,7 +675,7 @@ function FieldSetup({ fields, setFields, onReset, goNext }) {
             <thead>
               <tr style={{ fontSize: 10.5, color: t.muted, textAlign: "left" }}>
                 <th style={th}>Код</th><th style={th}>Га</th><th style={th}>Тариалан</th>
-                <th style={th}>Үе шат</th><th style={th}>Тарьсан</th><th style={th}></th>
+                <th style={th}>Тарьсан</th><th style={th}>Үе шат (тооцоолсон)</th><th style={th}></th>
               </tr>
             </thead>
             <tbody>
@@ -620,14 +698,14 @@ function FieldSetup({ fields, setFields, onReset, goNext }) {
                     </select>
                   </td>
                   <td style={td}>
-                    <select value={f.stage} onChange={(e) => updateRow(i, { stage: e.target.value })}
-                      style={{ ...inputStyle, width: 120 }}>
-                      {STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                  </td>
-                  <td style={td}>
                     <input value={f.sown} onChange={(e) => updateRow(i, { sown: e.target.value })}
                       placeholder="05-10" style={{ ...inputStyle, width: 70 }} />
+                  </td>
+                  <td style={td}>
+                    <div style={{ ...inputStyle, width: 140, background: t.panel, color: t.sub,
+                      display: "flex", alignItems: "center", cursor: "default" }} title="Тарьсан өдрөөс автоматаар тооцно">
+                      {growthInfo(f.sown, f.crop).label}
+                    </div>
                   </td>
                   <td style={td}>
                     <button onClick={() => removeRow(i)} title="Устгах" style={{ border: "none",
@@ -650,7 +728,8 @@ function FieldSetup({ fields, setFields, onReset, goNext }) {
       <div style={{ fontSize: 11, fontFamily: mono, color: t.muted, lineHeight: 1.7 }}>
         N/P/K, чийг, хог ургамал, NDVI зэрэг нарийн үзүүлэлтийг тариалангийн төрлөөр дундаж утгаар автоматаар
         онооно. Эдгээрийг Талбайн бүртгэл цэсээс тус тусад нь нарийвчлах, эсвэл АгроДрон цэснээс дроны
-        зургаар шинэчлэх боломжтой.
+        зургаар шинэчлэх боломжтой. <b>Үе шат</b> баганыг гараар сонгохгүй — зөвхөн <b>тарьсан огноогоор</b>
+        буудай, рапс тус бүрийн жинхэнэ агротехникийн дарааллаар (соёолол → ... → хураалт) автоматаар тооцно.
       </div>
 
       <div className="flex" style={{ gap: 10 }}>
@@ -1070,7 +1149,7 @@ function Advisor({ D, totals }) {
 
   const context = useMemo(() => {
     const lines = D.map((f) =>
-      `${f.id}(${f.c.short}, ${f.ha}га, ${f.stage}): NDVI ${(f.ndvi * 100).toFixed(0)}%, ` +
+      `${f.id}(${f.c.short}, ${f.ha}га, ${f.growth.label}): NDVI ${(f.ndvi * 100).toFixed(0)}%, ` +
       `хог ${f.weed}%, чийг ${f.moist}%, N-дутагдал ${f.recN.toFixed(0)}кг/га, ` +
       `таамаг ${f.yieldPred.toFixed(1)}т/га, төлөв ${STATUS[f.status].label}`
     ).join("\n");
