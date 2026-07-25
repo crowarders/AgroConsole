@@ -2,24 +2,43 @@ import React, { useState, useMemo, useEffect } from "react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
   RadialBarChart, RadialBar, PolarAngleAxis,
-  ComposedChart, Line, Area,
+  ComposedChart, Line, Area, ReferenceLine,
 } from "recharts";
 import {
   LayoutDashboard, Sprout, Droplets, Bug, TrendingUp, Sparkles, AlertTriangle,
   Wheat, Leaf, CheckCircle2, Loader2, Send, Beaker, CloudRain, MapPin, Ruler,
   Plane, Upload, Crosshair, MapPinned, X, Settings2, Plus, Trash2, Copy,
-  Snowflake, Wind, Sun, Thermometer, RefreshCw,
+  Snowflake, Wind, Sun, Moon, Thermometer, RefreshCw, Layers, ShieldCheck,
   Coins, Wallet, CalendarDays, Tractor, Scissors, Sprout as SproutIcon, Clock,
 } from "lucide-react";
 
-/* ─────────────────────────  ТӨРХ (theme)  ───────────────────────── */
+/* ─────────────────────────  ТӨРХ (theme)  ─────────────────────────
+   Утгууд нь CSS хувьсагч руу заадаг тул компонентуудыг өөрчлөлгүйгээр
+   dark/light хооронд сэлгэнэ. Жинхэнэ өнгөнүүд THEME_CSS-д тодорхойлогдоно. */
 const t = {
-  bg: "#EAEDE5", panel: "#FBFCF9", panel2: "#F2F4EC", line: "#D8DCCF",
-  ink: "#182019", sub: "#5C6359", muted: "#818877",
-  green: "#2F5B44", greenDk: "#1D3B2C", greenLt: "#E4EDE4",
-  wheat: "#C08A2B", wheatLt: "#F4E9CF", olive: "#7B8A2A",
-  clay: "#B24A31", clayLt: "#F1DCD3", sky: "#3E6E8E",
+  bg: "var(--bg)", panel: "var(--panel)", panel2: "var(--panel2)", line: "var(--line)",
+  ink: "var(--ink)", sub: "var(--sub)", muted: "var(--muted)",
+  green: "var(--green)", greenDk: "var(--greenDk)", greenLt: "var(--greenLt)",
+  wheat: "var(--wheat)", wheatLt: "var(--wheatLt)", olive: "var(--olive)",
+  clay: "var(--clay)", clayLt: "var(--clayLt)", sky: "var(--sky)",
 };
+const THEME_CSS = `
+  :root {
+    --bg: #EAEDE5; --panel: #FBFCF9; --panel2: #F2F4EC; --line: #D8DCCF;
+    --ink: #182019; --sub: #5C6359; --muted: #818877;
+    --green: #2F5B44; --greenDk: #1D3B2C; --greenLt: #E4EDE4;
+    --wheat: #C08A2B; --wheatLt: #F4E9CF; --olive: #7B8A2A;
+    --clay: #B24A31; --clayLt: #F1DCD3; --sky: #3E6E8E;
+  }
+  :root[data-theme="dark"] {
+    --bg: #11140D; --panel: #191F15; --panel2: #20281A; --line: #303B27;
+    --ink: #E9EDE2; --sub: #A9B39B; --muted: #7C8770;
+    --green: #5FB088; --greenDk: #3F7A5C; --greenLt: #1D2E20;
+    --wheat: #E3AE49; --wheatLt: #332911; --olive: #B4C558;
+    --clay: #E37456; --clayLt: #3A2018; --sky: #74AEDA;
+  }
+`;
+const THEME_KEY = "agroconsole.theme";
 const mono = "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
 const sans = "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
 
@@ -210,11 +229,25 @@ export default function App() {
   const [tab, setTab] = useState("dash");
   const [selId, setSelId] = useState(null);
   const [fields, setFields] = useState(loadFields);
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === "light" || saved === "dark") return saved;
+      if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) return "dark";
+    } catch (e) { /* localStorage хаалттай */ }
+    return "light";
+  });
 
   // Талбайн өгөгдлийг хөтчид хадгалж, дараагийн удаа сэргээнэ
   useEffect(() => {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(fields)); } catch (e) { /* багтаамж дүүрсэн */ }
   }, [fields]);
+
+  // Сонгосон төрхийг <html>-д тавьж, дараагийн удаа сэргээхээр хадгална
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* localStorage хаалттай */ }
+  }, [theme]);
 
   const resetFields = () => {
     if (typeof window !== "undefined" &&
@@ -251,6 +284,7 @@ export default function App() {
     { k: "econ", label: "Эдийн засаг", icon: Coins },
     { k: "calendar", label: "Хуанли", icon: CalendarDays },
     { k: "weather", label: "Цаг агаар", icon: CloudRain },
+    { k: "drought", label: "Ган · Хөрсний чийг", icon: Sun },
     { k: "drone", label: "АгроДрон", icon: Plane },
     { k: "ai", label: "AI агроном", icon: Sparkles },
   ];
@@ -258,7 +292,10 @@ export default function App() {
   return (
     <div style={{ background: t.bg, minHeight: "100vh", fontFamily: sans, color: t.ink }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+        ${THEME_CSS}
         * { box-sizing: border-box; }
+        html { background: var(--bg); }
+        body { transition: background-color .15s ease; }
         .recharts-text { font-family: ${mono}; }
         ::-webkit-scrollbar { width: 8px; height: 8px; }
         ::-webkit-scrollbar-thumb { background: ${t.line}; border-radius: 4px; }
@@ -295,6 +332,12 @@ export default function App() {
               borderRadius: 9, padding: "6px 12px", background: t.panel }}>
               🌱 PlantAI
             </a>
+            <button onClick={() => setTheme((th) => (th === "dark" ? "light" : "dark"))}
+              title={theme === "dark" ? "Цайвар горим руу сэлгэх" : "Бараан горим руу сэлгэх"}
+              className="flex items-center justify-center" style={{ width: 34, height: 34, borderRadius: 9,
+                border: `1px solid ${t.line}`, background: t.panel, color: t.green, cursor: "pointer" }}>
+              {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
           </div>
         </header>
 
@@ -324,6 +367,7 @@ export default function App() {
           {tab === "econ" && <Economics D={D} />}
           {tab === "calendar" && <Calendar D={D} />}
           {tab === "weather" && <Weather fields={fields} />}
+          {tab === "drought" && <Drought fields={fields} />}
           {tab === "drone" && <Drone D={D} fields={fields} applyNdvi={applyNdvi} />}
           {tab === "ai" && <Advisor D={D} totals={totals} />}
         </main>
@@ -1681,6 +1725,364 @@ const Metric = ({ icon: I, c, v, l }) => (
     <div style={{ fontSize: 9.5, color: t.muted }}>{l}</div>
   </div>
 );
+
+/* ═══════════════════════  ГАН · ХӨРСНИЙ ЧИЙГ МОДУЛЬ  ═══════════════════════
+   Монголын газар тариалангийн №1 эрсдэл — ган, чийгийн дутагдал (2025 онд
+   улсын буудайн ургац 5 жилийн дунджаас ~40% унасны гол шалтгаан).
+   Open-Meteo-ийн (а) 10 жилийн архив, (б) хөрсний 5 давхаргын чийг,
+   (в) 16 хоногийн урьдчилсан мэдээг нэгтгэж ган эрсдэлийн оноо гаргана. */
+
+// Хөрсний усны тогтмолууд (хүрэн шавранцар хөрс, ойролцоо)
+const SOIL_WP = 0.10; // хатах цэг, m³/m³ — үүнээс доош ургамал ус авч чадахгүй
+const SOIL_FC = 0.28; // талбайн чийг багтаамж, m³/m³
+const SM_LAYERS = [
+  { key: "soil_moisture_0_to_1cm",   label: "0–1 см",   cm: 1 },
+  { key: "soil_moisture_1_to_3cm",   label: "1–3 см",   cm: 2 },
+  { key: "soil_moisture_3_to_9cm",   label: "3–9 см",   cm: 6 },
+  { key: "soil_moisture_9_to_27cm",  label: "9–27 см",  cm: 18 },
+  { key: "soil_moisture_27_to_81cm", label: "27–81 см", cm: 54 },
+];
+const PAW_CAP_MM = (SOIL_FC - SOIL_WP) * 81 * 10; // 0–81 см үеийн ашиглагдах усны багтаамж ≈ 146 мм
+
+const isoDate = (d) =>
+  d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+
+function Drought({ fields }) {
+  const [arch, setArch] = useState(null);
+  const [fc, setFc] = useState(null);
+  const [busy, setBusy] = useState(true);
+  const [err, setErr] = useState("");
+
+  const loc = useMemo(() => {
+    const withGps = fields.filter((f) => f.lat != null && f.lng != null);
+    if (!withGps.length) return { lat: 49.62, lng: 105.90 };
+    return {
+      lat: withGps.reduce((s, f) => s + f.lat, 0) / withGps.length,
+      lng: withGps.reduce((s, f) => s + f.lng, 0) / withGps.length,
+    };
+  }, [fields]);
+  const totalHa = useMemo(() => fields.reduce((s, f) => s + (+f.ha || 0), 0), [fields]);
+
+  async function load() {
+    setBusy(true); setErr("");
+    try {
+      const now = new Date();
+      const seasonYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+      const base = "latitude=" + loc.lat.toFixed(3) + "&longitude=" + loc.lng.toFixed(3) +
+        "&timezone=Asia%2FUlaanbaatar";
+      const archUrl = "https://archive-api.open-meteo.com/v1/archive?" + base +
+        "&start_date=" + (seasonYear - 10) + "-04-01&end_date=" + isoDate(now) +
+        "&daily=precipitation_sum,et0_fao_evapotranspiration";
+      const fcUrl = "https://api.open-meteo.com/v1/forecast?" + base +
+        "&hourly=" + SM_LAYERS.map((l) => l.key).join(",") +
+        "&daily=precipitation_sum,et0_fao_evapotranspiration&past_days=14&forecast_days=16";
+      const [a, f] = await Promise.all([fetch(archUrl), fetch(fcUrl)]);
+      if (!a.ok || !f.ok) throw new Error("http");
+      setArch(await a.json());
+      setFc(await f.json());
+    } catch (e) {
+      setErr("Ган/чийгийн өгөгдөл татахад алдаа гарлаа. Интернэт холболтоо шалгаад дахин оролдоно уу.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [loc.lat, loc.lng]);
+
+  const calc = useMemo(() => {
+    if (!arch?.daily?.time || !fc?.daily?.time) return null;
+    const now = new Date();
+    const todayIso = isoDate(now);
+    const seasonYear = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+    const endMD = now.getMonth() >= 3 ? todayIso.slice(5) : "10-31";
+
+    // 1) Жил бүрийн 4-р сарын 1 → өнөөдрийн сар/өдөр хүртэлх тунадас, ET₀-ийн нийлбэр
+    const sums = {};
+    const seen = new Set();
+    const at = arch.daily.time, ap = arch.daily.precipitation_sum, ae = arch.daily.et0_fao_evapotranspiration;
+    for (let i = 0; i < at.length; i++) {
+      const md = at[i].slice(5);
+      if (md < "04-01" || md > endMD || ap[i] == null) continue;
+      const y = +at[i].slice(0, 4);
+      (sums[y] ||= { p: 0, e: 0 }).p += ap[i];
+      sums[y].e += ae?.[i] ?? 0;
+      if (y === seasonYear) seen.add(at[i]);
+    }
+    // Архивын сүүлийн хоногийн хоцрогдлыг урьдчилсан мэдээний past_days-ээр нөхнө
+    const ft = fc.daily.time, fp = fc.daily.precipitation_sum, fe = fc.daily.et0_fao_evapotranspiration;
+    for (let i = 0; i < ft.length; i++) {
+      const iso = ft[i];
+      if (iso > todayIso || iso.slice(0, 4) !== String(seasonYear)) continue;
+      const md = iso.slice(5);
+      if (md < "04-01" || md > endMD || seen.has(iso) || fp[i] == null) continue;
+      (sums[seasonYear] ||= { p: 0, e: 0 }).p += fp[i];
+      sums[seasonYear].e += fe?.[i] ?? 0;
+    }
+
+    const hist = [];
+    for (let y = seasonYear - 10; y < seasonYear; y++) if (sums[y]) hist.push({ y, p: sums[y].p, e: sums[y].e });
+    const cur = sums[seasonYear] || { p: 0, e: 0 };
+    const normP = hist.length ? hist.reduce((s, h) => s + h.p, 0) / hist.length : 0;
+    const normE = hist.length ? hist.reduce((s, h) => s + h.e, 0) / hist.length : 0;
+    const ratio = normP > 0 ? cur.p / normP : 1;
+    const balCur = cur.p - cur.e;   // усны баланс: тунадас − ууршилт (P − ET₀)
+    const balNorm = normP - normE;
+
+    // 2) Хөрсний чийгийн профайл — хамгийн сүүлийн цагийн ажиглалт
+    const ht = fc.hourly?.time || [];
+    const nowKey = todayIso + "T" + String(now.getHours()).padStart(2, "0") + ":59";
+    let hi = -1;
+    for (let i = ht.length - 1; i >= 0; i--) {
+      if (ht[i] <= nowKey && fc.hourly[SM_LAYERS[0].key]?.[i] != null) { hi = i; break; }
+    }
+    const layers = SM_LAYERS.map((L) => {
+      const v = hi >= 0 ? fc.hourly[L.key]?.[hi] : null;
+      const paw = v == null ? 0 : clamp(((v - SOIL_WP) / (SOIL_FC - SOIL_WP)) * 100, 0, 120);
+      const mm = v == null ? 0 : Math.max(0, v - SOIL_WP) * L.cm * 10;
+      return { ...L, v, paw, mm };
+    });
+    const pawMm = layers.reduce((s, l) => s + l.mm, 0);
+    const pawPct = clamp((pawMm / PAW_CAP_MM) * 100, 0, 120);
+
+    // 3) Ирэх 16 хоногийн тунадас
+    const future = [];
+    for (let i = 0; i < ft.length; i++)
+      if (ft[i] > todayIso) future.push({ iso: ft[i], label: +ft[i].slice(5, 7) + "/" + +ft[i].slice(8), p: +(fp[i] ?? 0).toFixed(1) });
+    const next16 = future.reduce((s, d) => s + d.p, 0);
+
+    // 4) Ган эрсдэлийн нэгдсэн оноо (0–100)
+    const riskPrecip = clamp((1 - ratio) * 140, 0, 100);      // улирлын тунадасны хомсдол
+    const riskSoil = clamp(100 - pawPct, 0, 100);             // хөрсний чийгийн нөөц
+    const riskFut = clamp((1 - next16 / 25) * 100, 0, 100);   // ойрын хур тунадасны хүлээлт
+    const risk = Math.round(clamp(riskPrecip * 0.35 + riskSoil * 0.45 + riskFut * 0.2, 0, 100));
+
+    const cls = ratio < 0.5 ? { label: "Гамшигт ган", tone: "crit" }
+      : ratio < 0.7 ? { label: "Хүчтэй ган", tone: "crit" }
+      : ratio < 0.85 ? { label: "Ганшилт", tone: "warn" }
+      : ratio <= 1.15 ? { label: "Хэвийн", tone: "ok" }
+      : { label: "Чийг сайтай", tone: "ok" };
+    const lvl = risk >= 70 ? { label: "Маш өндөр", tone: "crit" }
+      : risk >= 50 ? { label: "Өндөр", tone: "crit" }
+      : risk >= 25 ? { label: "Дунд", tone: "warn" }
+      : { label: "Бага", tone: "ok" };
+
+    const yearChart = [
+      ...hist.map((h) => ({ name: "'" + String(h.y).slice(2), p: +h.p.toFixed(0), now: false })),
+      { name: "'" + String(seasonYear).slice(2), p: +cur.p.toFixed(0), now: true },
+    ];
+
+    return { seasonYear, endMD, cur, normP, balCur, balNorm, ratio, cls, layers, hi,
+      hiTime: hi >= 0 ? ht[hi] : "", pawMm, pawPct, future, next16, risk, lvl,
+      riskPrecip, riskSoil, riskFut, yearChart };
+  }, [arch, fc]);
+
+  const TONE = {
+    ok:   { c: t.green, bg: t.greenLt },
+    warn: { c: t.wheat, bg: t.wheatLt },
+    crit: { c: t.clay,  bg: t.clayLt },
+  };
+
+  // Чийг хэмнэх арга хэмжээний эдийн засаг (буудай 1100₮/кг, дундаж нөхцөлд)
+  const practices = [
+    { icon: Tractor, name: "Шууд тарилт (no-till)", gain: [0.3, 0.5],
+      note: "Сүрлэн бүрхэвч ууршилтыг 60–70% бууруулна. Казахстаны хээрийн бүсэд ургац 30–40% өссөн туршлагатай." },
+    { icon: Snowflake, name: "Цас тогтоолт (өндөр сүрэл 25–30 см, кулис)", gain: [0.2, 0.3],
+      note: "Хээрийн бүсэд жилийн тунадасны ~40% нь цас — тогтоовол хавар 20–30 мм нэмэлт чийг хөрсөнд шингэнэ." },
+    { icon: Beaker, name: "Химийн уринш (механик элдэншүүлэг цөөлөх)", gain: [0.1, 0.2],
+      note: "Элдэншүүлэг бүр хөрснөөс 10–15 мм чийг алдуулдаг — хог ургамлыг гербицидээр дарж чийгээ хамгаална." },
+  ];
+  const gainTug = (tHa) => totalHa * tHa * 1000 * 1100;
+
+  return (
+    <div className="flex" style={{ flexDirection: "column", gap: 16 }}>
+      {/* Асуудлын тайлбар */}
+      <Card style={{ background: t.greenLt, borderColor: t.line }}>
+        <div className="flex items-center" style={{ gap: 8, fontWeight: 600, fontSize: 14, marginBottom: 6 }}>
+          <Sun size={16} color={t.green} /> Яагаад ган бол №1 эрсдэл вэ?
+        </div>
+        <div style={{ fontSize: 12, color: t.sub, lineHeight: 1.6 }}>
+          Монголын тариалан дийлэнхдээ <b>усалгаагүй</b> — ургац бүхэлдээ байгалийн хур тунадаснаас хамаардаг.
+          2025 онд 5–7-р сарын ган, халууны улмаас улсын буудайн ургац <b>282 мянган тн</b> болж, сүүлийн 5 жилийн
+          дунджаас <b>~40% унасан</b>. Энэ модуль таны талбайн бүсийн бодит өгөгдлөөр ган эрсдэлийг хэмжиж,
+          чийг хэмнэх шийдвэрийг цагт нь гаргахад тусална.
+        </div>
+      </Card>
+
+      {err && (
+        <Card style={{ background: t.clayLt, borderColor: t.clay }}>
+          <div className="flex items-center" style={{ gap: 8, color: t.clay, fontSize: 13 }}>
+            <AlertTriangle size={16} /> {err}
+          </div>
+        </Card>
+      )}
+
+      {busy && !calc && (
+        <Card>
+          <div className="flex items-center justify-center" style={{ gap: 8, color: t.sub, fontSize: 13, padding: 30 }}>
+            <Loader2 size={16} className="spin" /> 10 жилийн архив + хөрсний чийгийн өгөгдөл татаж байна...
+          </div>
+        </Card>
+      )}
+
+      {calc && (
+        <>
+          {/* Эрсдэлийн нэгдсэн самбар */}
+          <Card>
+            <div className="flex items-center justify-between" style={{ flexWrap: "wrap", gap: 16 }}>
+              <div className="flex items-center" style={{ gap: 16 }}>
+                <Ring value={calc.risk} size={84} color={TONE[calc.lvl.tone].c} label="эрсдэл" />
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 16 }}>
+                    Ган эрсдэл: <span style={{ color: TONE[calc.lvl.tone].c }}>{calc.lvl.label}</span>
+                  </div>
+                  <div style={{ fontSize: 12, color: t.muted, fontFamily: mono, marginTop: 3 }}>
+                    Улирлын ангилал: <span style={{ color: TONE[calc.cls.tone].c, fontWeight: 600 }}>{calc.cls.label}</span>
+                    {" · "}{calc.seasonYear}-04-01 → өнөөдөр
+                  </div>
+                  <div style={{ fontSize: 11, color: t.muted, marginTop: 4, fontFamily: mono }}>
+                    тунадас {fmt(calc.riskPrecip)} · хөрс {fmt(calc.riskSoil)} · прогноз {fmt(calc.riskFut)} (жин 35/45/20)
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center" style={{ gap: 18, flexWrap: "wrap" }}>
+                <Metric icon={CloudRain} c={t.sky} v={fmt(calc.cur.p, 0) + "мм"} l={"Улирлын тунадас (норм " + fmt(calc.normP, 0) + ")"} />
+                <Metric icon={Droplets} c={calc.pawPct < 40 ? t.clay : t.green} v={fmt(calc.pawMm, 0) + "мм"} l={"Хөрсний нөөц ус (" + fmt(calc.pawPct, 0) + "%)"} />
+                <Metric icon={Thermometer} c={calc.balCur < 0 ? t.clay : t.green} v={fmt(calc.balCur, 0) + "мм"} l={"Усны баланс P−ET₀ (норм " + fmt(calc.balNorm, 0) + ")"} />
+                <Metric icon={CalendarDays} c={t.olive} v={fmt(calc.next16, 0) + "мм"} l="Ирэх 16 хоногт" />
+                <button onClick={load} disabled={busy} className="flex items-center" style={{ gap: 6,
+                  padding: "8px 12px", borderRadius: 9, border: `1px solid ${t.line}`, background: t.panel2,
+                  color: t.green, fontFamily: sans, fontSize: 12.5, fontWeight: 600, cursor: busy ? "default" : "pointer" }}>
+                  <RefreshCw size={13} className={busy ? "spin" : ""} /> Шинэчлэх
+                </button>
+              </div>
+            </div>
+          </Card>
+
+          <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(330px,1fr))", gap: 16 }}>
+            {/* 11 жилийн улирлын тунадас */}
+            <Card>
+              <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>
+                Улирлын тунадас, сүүлийн 11 жил (04-01 → {calc.endMD.replace("-", "/")})
+              </div>
+              <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 12 }}>
+                тасархай шугам = 10 жилийн норм {fmt(calc.normP, 0)} мм · туйлын багана = энэ жил
+              </div>
+              <ResponsiveContainer width="100%" height={210}>
+                <BarChart data={calc.yearChart} margin={{ left: -22, right: 6 }}>
+                  <CartesianGrid strokeDasharray="2 4" stroke={t.line} vertical={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
+                  <Tooltip cursor={{ fill: t.panel2 }} contentStyle={{ borderRadius: 8, border: `1px solid ${t.line}`, fontSize: 12, fontFamily: mono }} />
+                  <ReferenceLine y={calc.normP} stroke={t.sub} strokeDasharray="5 4" />
+                  <Bar dataKey="p" name="Тунадас (мм)" radius={[4, 4, 0, 0]}>
+                    {calc.yearChart.map((d, i) => (
+                      <Cell key={i} fill={d.now ? (calc.ratio < 0.85 ? t.clay : t.wheat) : t.sky} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </Card>
+
+            {/* Хөрсний чийгийн профайл */}
+            <Card>
+              <div className="flex items-center" style={{ gap: 7, fontWeight: 600, fontSize: 14, marginBottom: 4 }}>
+                <Layers size={15} color={t.green} /> Хөрсний чийгийн профайл (гүнээр)
+              </div>
+              <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 12, fontFamily: mono }}>
+                {calc.hiTime && "ажиглалт: " + calc.hiTime.replace("T", " ") + " · "}
+                % = ургамлын ашиглах боломжит чийг (ХЦ {SOIL_WP} → ТЧБ {SOIL_FC} m³/m³)
+              </div>
+              {calc.layers.map((L) => {
+                const col = L.paw < 30 ? t.clay : L.paw < 55 ? t.wheat : t.green;
+                return (
+                  <div key={L.key} style={{ marginBottom: 10 }}>
+                    <div className="flex justify-between" style={{ fontSize: 11, fontFamily: mono, color: t.sub, marginBottom: 3 }}>
+                      <span>{L.label}</span>
+                      <span>
+                        <span style={{ color: col, fontWeight: 700 }}>{fmt(L.paw, 0)}%</span>
+                        <span style={{ color: t.muted }}> · {L.v == null ? "—" : L.v.toFixed(3)} m³/m³</span>
+                      </span>
+                    </div>
+                    <div style={{ height: 8, background: t.panel2, borderRadius: 4, overflow: "hidden" }}>
+                      <div style={{ width: clamp(L.paw, 0, 100) + "%", height: "100%", background: col, borderRadius: 4 }} />
+                    </div>
+                  </div>
+                );
+              })}
+              <div style={{ fontSize: 11.5, color: t.sub, marginTop: 10, lineHeight: 1.5 }}>
+                Нийт ашиглагдах ус (0–81 см): <b style={{ fontFamily: mono }}>{fmt(calc.pawMm, 0)} мм</b> /
+                багтаамж {fmt(PAW_CAP_MM, 0)} мм. Буудай өдөрт 3–5 мм зарцуулдаг тул энэ нөөц
+                ойролцоогоор <b style={{ fontFamily: mono }}>{fmt(calc.pawMm / 4, 0)} хоног</b> хүрэлцэнэ.
+              </div>
+            </Card>
+          </div>
+
+          {/* Ирэх 16 хоногийн тунадас */}
+          <Card>
+            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Ирэх 16 хоногийн хур тунадас</div>
+            <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 12 }}>
+              нийт {fmt(calc.next16, 0)} мм хүлээгдэж байна{calc.next16 < 15 ? " — чийг нөхөгдөхөөргүй бага" : ""}
+            </div>
+            <ResponsiveContainer width="100%" height={170}>
+              <BarChart data={calc.future} margin={{ left: -22, right: 6 }}>
+                <CartesianGrid strokeDasharray="2 4" stroke={t.line} vertical={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
+                <Tooltip cursor={{ fill: t.panel2 }} contentStyle={{ borderRadius: 8, border: `1px solid ${t.line}`, fontSize: 12, fontFamily: mono }} />
+                <Bar dataKey="p" name="Тунадас (мм)" fill={t.sky} radius={[3, 3, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </Card>
+
+          {/* Чийг хэмнэх шийдлүүд + эдийн засаг */}
+          <Card>
+            <div className="flex items-center" style={{ gap: 7, fontWeight: 600, fontSize: 14, marginBottom: 4 }}>
+              <Sparkles size={15} color={t.green} /> Чийг хэмнэх шийдлүүд — танай {fmt(totalHa)} га-д
+            </div>
+            <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 12 }}>
+              Казахстан, Канадын хээрийн бүсэд батлагдсан хуурай тариалангийн (dryland) агротехник ·
+              үнэлгээ: буудай 1,100₮/кг
+            </div>
+            <div className="flex" style={{ flexDirection: "column", gap: 10 }}>
+              {practices.map((p, i) => (
+                <div key={i} className="flex" style={{ gap: 12, background: t.panel2, borderRadius: 10,
+                  padding: "12px 14px", borderLeft: `3px solid ${t.green}`, flexWrap: "wrap", alignItems: "center" }}>
+                  <p.icon size={18} color={t.green} style={{ flexShrink: 0 }} />
+                  <div style={{ flex: 1, minWidth: 220 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600 }}>{p.name}</div>
+                    <div style={{ fontSize: 11.5, color: t.sub, marginTop: 2, lineHeight: 1.5 }}>{p.note}</div>
+                  </div>
+                  <div style={{ textAlign: "right", fontFamily: mono }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 700, color: t.green }}>
+                      +{p.gain[0]}–{p.gain[1]} тн/га
+                    </div>
+                    <div style={{ fontSize: 11, color: t.muted }}>
+                      ≈ {tug(gainTug(p.gain[0]))}–{tug(gainTug(p.gain[1]))}/жил
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex" style={{ gap: 11, background: t.wheatLt, borderRadius: 10, padding: "11px 13px",
+              borderLeft: `3px solid ${t.wheat}`, marginTop: 10 }}>
+              <ShieldCheck size={16} color={t.wheat} style={{ flexShrink: 0, marginTop: 1 }} />
+              <div style={{ fontSize: 11.5, color: t.sub, lineHeight: 1.55 }}>
+                <b style={{ color: t.ink }}>Нэмэлт хамгаалалт:</b> тарилтын хугацааг хөрсний 3–9 см давхаргын
+                чийгээр шийдэх (55%-иас доош бол хойшлуулах/гүн тарих), ганд тэсвэртэй эрт болцтой сорт сонгох,
+                мөндөр/гангийн даатгалд хамрагдах. Ган өндөр жилд эдгээр нь алдагдлыг хамгийн их бууруулдаг.
+              </div>
+            </div>
+          </Card>
+
+          <div style={{ fontSize: 10.5, fontFamily: mono, color: t.muted, lineHeight: 1.6 }}>
+            Эх сурвалж: Open-Meteo архив/прогноз (ERA5, ICON — үнэгүй) · ургацын статистик: FAO GIEWS ·
+            no-till үр дүн: FAO/Дэлхийн банк, Казахстаны хээрийн бүсийн судалгаа. Хөрсний тогтмолууд (ХЦ/ТЧБ)
+            ойролцоо утга тул өөрийн хөрсний шинжилгээгээр тохируулж болно.
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 /* ═══════════════════════  АГРОДРОН МОДУЛЬ  ═══════════════════════ */
 
