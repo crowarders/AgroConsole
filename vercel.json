@@ -5,6 +5,9 @@
     },
     "api/fields.js": {
       "maxDuration": 30
+    },
+    "api/ndvi.js": {
+      "maxDuration": 60
     }
   },
   "rewrites": [

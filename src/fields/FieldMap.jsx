@@ -3,10 +3,11 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
   ScanSearch, Pencil, MousePointerClick, Trash2, Save, LocateFixed,
-  Scissors, Merge, Eraser, Loader2, Wheat, Leaf,
+  Scissors, Merge, Eraser, Loader2, Wheat, Leaf, Satellite,
 } from "lucide-react";
 import { t, mono, sans, fmt, Card } from "../ui.jsx";
 import { ringAreaHa, ringCentroid, splitRing, mergeRings } from "./geom.js";
+import { NDVI_GAP, MIN_ZONE_HA, obsMatches } from "./ndvi.js";
 
 /* Угтаал сум, Төв аймаг — тариалангийн блокууд сумын төвийн баруун урд талд. */
 const UGTAAL = { lat: 48.26, lng: 105.33, zoom: 14 };
@@ -32,6 +33,7 @@ function polysFromFields(fields) {
       return {
         id: f.id, name: f.id, crop: f.crop === "raps" ? "raps" : "buudai",
         ring: f.ring, ha: ha || f.ha, lat: f.lat ?? c.lat, lng: f.lng ?? c.lng,
+        ndviObs: f.ndviObs || null,
       };
     });
 }
@@ -83,8 +85,15 @@ export default function FieldMap({ fields, setFields, goDash }) {
   const [checked, setChecked] = useState([]);
   const [drawPts, setDrawPts] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [ndviBusy, setNdviBusy] = useState(false);
+  const [ndviDate, setNdviDate] = useState("");
   const [msg, setMsg] = useState("Угтаалын тариалан дээр нээгдэнэ. «Автоматаар илрүүлэх» товчоор хүрээг гаргана.");
   const [err, setErr] = useState("");
+
+  const seasonYear = (() => {
+    const n = new Date();
+    return n.getMonth() + 1 >= 6 ? n.getFullYear() : n.getFullYear() - 1;
+  })();
 
   modeRef.current = mode;
   selRef.current = sel;
@@ -248,6 +257,42 @@ export default function FieldMap({ fields, setFields, goDash }) {
     setPolys((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   }
 
+  async function fetchNdvi(poly) {
+    if (!poly || !poly.ring || poly.ring.length < 3) return;
+    setNdviBusy(true); setErr("");
+    setMsg(`${poly.name || "Талбай"}: Sentinel-2 зургаас NDVI тооцоолж байна…`);
+    try {
+      const res = await fetch("/api/ndvi", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ring: poly.ring, date: ndviDate || "" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Алдаа " + res.status);
+      const { png, bounds, width, height, ...obs } = data;
+      const pngInfo = png && bounds ? { href: png, ...bounds } : null;
+      setPolys((list) => list.map((q) => (q.id === poly.id ? { ...q, ndviObs: obs, ndviPng: pngInfo } : q)));
+      const name = (poly.name || "").trim();
+      const named = fields.filter((f) => f.id === name);
+      if (name && named.length === 1) {
+        setFields((prev) => prev.map((f) => (f.id === name ? { ...f, ndvi: obs.mean, ndviObs: obs } : f)));
+      }
+      if (bounds && mapRef.current) {
+        mapRef.current.fitBounds([[bounds.south, bounds.west], [bounds.north, bounds.east]], { padding: [20, 20] });
+      }
+      const zoneHa = (obs.zones || []).reduce((s, z) => s + z.ha, 0);
+      const saved = name && fields.some((f) => f.id === name);
+      setMsg(`${name || "Талбай"} · ${obs.date}: дундаж NDVI ${obs.mean.toFixed(2)}, `
+        + `асуудалтай бүс ${(obs.zones || []).length} (${zoneHa.toFixed(1)} га). `
+        + (saved ? "Самбарын NDVI шинэчлэгдлээ." : "«Самбарт хадгалах» дээр дарвал самбар энэ дундажийг авна."));
+    } catch (e) {
+      setErr(e.message);
+      setMsg("NDVI авч чадсангүй.");
+    } finally {
+      setNdviBusy(false);
+    }
+  }
+
   function saveToDashboard() {
     if (!polys.length) { setErr("Хадгалах талбай алга."); return; }
     const names = polys.map((p) => (p.name || "").trim()).filter(Boolean);
@@ -257,13 +302,18 @@ export default function FieldMap({ fields, setFields, goDash }) {
       const id = (p.name || "").trim() || p.id;
       const prev = fields.find((f) => f.id === id);
       const crop = p.crop === "raps" ? "raps" : "buudai";
+      const fresh = obsMatches(p.ndviObs, p.ring) ? p.ndviObs : null;
+      const prevObs = obsMatches(prev?.ndviObs, p.ring) ? prev.ndviObs : null;
+      const obs = fresh || prevObs;
+      const base = prev && prev.crop === crop
+        ? { n: prev.n, p: prev.p, k: prev.k, weed: prev.weed, ndvi: prev.ndvi, moist: prev.moist }
+        : defaultStats(crop);
       return {
         id, crop,
         ha: Math.max(1, Math.round(p.ha)),
         sown: prev?.sown || "05-10",
-        ...(prev && prev.crop === crop
-          ? { n: prev.n, p: prev.p, k: prev.k, weed: prev.weed, ndvi: prev.ndvi, moist: prev.moist }
-          : defaultStats(crop)),
+        ...base,
+        ...(obs ? { ndvi: obs.mean, ndviObs: obs } : { ndviObs: null }),
         lat: p.lat, lng: p.lng,
         ring: p.ring,
       };
@@ -291,11 +341,18 @@ export default function FieldMap({ fields, setFields, goDash }) {
     polys.forEach((p) => {
       const latlngs = p.ring.map(([lng, lat]) => [lat, lng]);
       const on = p.id === sel;
+      const live = obsMatches(p.ndviObs, p.ring);
+      if (live && p.ndviPng && p.ndviPng.href) {
+        const b = p.ndviPng;
+        L.imageOverlay(b.href, [[b.south, b.west], [b.north, b.east]], {
+          opacity: 0.92, interactive: false,
+        }).addTo(group);
+      }
       const poly = L.polygon(latlngs, {
         color: on ? "#E3AE49" : "#F6E7A2",
         weight: on ? 3.5 : 2,
         fillColor: p.crop === "raps" ? "#7B8A2A" : "#C08A2B",
-        fillOpacity: on ? 0.32 : 0.14,
+        fillOpacity: live ? 0.04 : (on ? 0.32 : 0.14),
       }).addTo(group);
       poly.bindTooltip(`${p.name} · ${p.ha.toFixed(0)} га`, {
         permanent: true, direction: "center", className: "ag-tip", opacity: 0.92,
@@ -306,6 +363,21 @@ export default function FieldMap({ fields, setFields, goDash }) {
           setSel(p.id);
         }
       });
+      if (live && p.ndviObs.zones) {
+        p.ndviObs.zones.forEach((z) => {
+          if (!z.ring || z.ring.length < 3) return;
+          const zone = L.polygon(z.ring.map(([lng, lat]) => [lat, lng]), {
+            color: "#B24A31", weight: 2.5, fillColor: "#B24A31", fillOpacity: 0.2,
+          }).addTo(group);
+          zone.bindTooltip(`Асуудал · ${z.ha} га · NDVI ${z.mean.toFixed(2)}`, {
+            permanent: false, direction: "center", className: "ag-tip", opacity: 0.92,
+          });
+          zone.on("click", (e) => {
+            L.DomEvent.stopPropagation(e);
+            if (modeRef.current === "view") setSel(p.id);
+          });
+        });
+      }
       if (showVerts && on) {
         p.ring.forEach((pt, idx) => {
           const marker = L.marker([pt[1], pt[0]], { draggable: true, icon: vertexIcon, zIndexOffset: 800 }).addTo(group);
@@ -340,7 +412,7 @@ export default function FieldMap({ fields, setFields, goDash }) {
           box-shadow: none !important; }
         .ag-tip::before { display: none !important; }
         .leaflet-container { background: #141910; font-family: ${sans}; }
-        .ag-map-grid { display: grid; grid-template-columns: 1fr 300px; gap: 12px; align-items: start; }
+        .ag-map-grid { display: grid; grid-template-columns: 1fr 320px; gap: 12px; align-items: start; }
         @media (max-width: 860px) { .ag-map-grid { grid-template-columns: 1fr; } }
       `}</style>
 
@@ -354,6 +426,7 @@ export default function FieldMap({ fields, setFields, goDash }) {
         <div style={{ fontSize: 11.5, color: t.muted, marginTop: 6, lineHeight: 1.5 }}>
           Хязгаар: ижил өнгөтэй зэргэлдээ талбай нэг хүрээнд нийлж болно, үүл болон сул хил хүрээг хазна.
           Алдсан талбайг «Нэг талбай заах» эсвэл «Гараар зурах»-аар нэмнэ. Эх зураг: Esri World Imagery (түлхүүргүй).
+          Сонгосон талбайн NDVI-г Sentinel-2-оос авна (12 сард цастай тул 6–8 сарын үүлгүй зураг).
         </div>
       </Card>
 
@@ -396,10 +469,10 @@ export default function FieldMap({ fields, setFields, goDash }) {
       <div className="ag-map-grid">
         <div style={{ position: "relative", height: 640, borderRadius: 14, overflow: "hidden", border: `1px solid ${t.line}` }}>
           <div ref={mapEl} style={{ height: "100%", width: "100%" }} />
-          {busy && (
+          {(busy || ndviBusy) && (
             <div style={{ position: "absolute", inset: 0, background: "rgba(20,25,16,.35)", display: "flex",
               alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 600, gap: 8, zIndex: 500 }}>
-              <Loader2 size={18} className="spin" /> Зургийг шинжилж байна…
+              <Loader2 size={18} className="spin" /> {ndviBusy ? "Sentinel-2 зургаас NDVI тооцоолж байна…" : "Зургийг шинжилж байна…"}
             </div>
           )}
         </div>
@@ -449,6 +522,67 @@ export default function FieldMap({ fields, setFields, goDash }) {
                       <Leaf size={12} /> Рапс
                     </button>
                   </div>
+                  {obsMatches(p.ndviObs, p.ring) && (
+                    <div style={{ marginTop: 6, fontFamily: mono, fontSize: 11, color: t.olive }} onClick={(e) => e.stopPropagation()}>
+                      NDVI {p.ndviObs.mean.toFixed(2)} · {p.ndviObs.date}
+                    </div>
+                  )}
+                  {on && (
+                    <div style={{ marginTop: 8 }} onClick={(e) => e.stopPropagation()}>
+                      <div style={{ fontSize: 11.5, fontWeight: 650, marginBottom: 4, display: "flex", alignItems: "center", gap: 4 }}>
+                        <Satellite size={12} /> Sentinel-2 NDVI
+                      </div>
+                      <label style={{ fontSize: 11, color: t.muted, display: "block", marginBottom: 4 }}>
+                        Огноо (хоосон бол {seasonYear} оны 6–8 сарын сүүлийн үүлгүй зураг)
+                        <input type="date" min={`${seasonYear}-06-01`} max={`${seasonYear}-08-31`} value={ndviDate}
+                          onChange={(e) => setNdviDate(e.target.value)}
+                          style={{ display: "block", marginTop: 3, width: "100%", padding: "4px 6px", borderRadius: 6,
+                            border: `1px solid ${t.line}`, fontFamily: mono, fontSize: 12, background: t.panel, color: t.ink }} />
+                      </label>
+                      <button style={{ ...btn(false), width: "100%", justifyContent: "center", marginTop: 4 }}
+                        disabled={ndviBusy || busy} onClick={() => fetchNdvi(p)}>
+                        {ndviBusy ? <Loader2 size={13} className="spin" /> : <Satellite size={13} />} NDVI авах
+                      </button>
+                      {obsMatches(p.ndviObs, p.ring) && (
+                        <div style={{ marginTop: 8, fontSize: 11.5, color: t.sub, lineHeight: 1.45 }}>
+                          <div style={{ fontFamily: mono, color: t.ink }}>
+                            Дундаж {p.ndviObs.mean.toFixed(2)} · голч {p.ndviObs.median.toFixed(2)}
+                          </div>
+                          <div style={{ fontFamily: mono }}>
+                            Доод 10% {p.ndviObs.p10.toFixed(2)} · дээд 10% {p.ndviObs.p90.toFixed(2)}
+                          </div>
+                          <div style={{ fontSize: 11, color: t.muted, marginTop: 2 }}>
+                            {p.ndviObs.date}
+                            {p.ndviObs.cloud != null ? ` · гранулын үүл ${p.ndviObs.cloud}%` : ""}
+                            {p.ndviObs.clearPct != null ? ` · цэвэр ${Math.round(p.ndviObs.clearPct * 100)}%` : ""}
+                          </div>
+                          <div style={{ height: 8, borderRadius: 4, margin: "6px 0 2px",
+                            background: "linear-gradient(90deg,#8C4A2F,#E3AE49,#7B8A2A,#1D6B3A)" }} />
+                          <div style={{ fontSize: 10, color: t.muted }}>бага NDVI → өндөр</div>
+                          <div style={{ fontWeight: 650, marginTop: 8, color: t.ink }}>
+                            Асуудалтай бүс ({(p.ndviObs.zones || []).length})
+                          </div>
+                          {(p.ndviObs.zones || []).length === 0 && (
+                            <div>Энэ зураг дээр голчоос тод доогуур бүс алга.</div>
+                          )}
+                          {(p.ndviObs.zones || []).map((z) => (
+                            <button key={z.id} onClick={() => {
+                              const c = ringCentroid(z.ring);
+                              mapRef.current?.panTo([c.lat, c.lng]);
+                            }} style={{ display: "block", width: "100%", textAlign: "left", marginTop: 4,
+                              border: `1px solid ${t.line}`, background: t.panel, borderRadius: 6, padding: "4px 6px",
+                              cursor: "pointer", fontFamily: mono, fontSize: 11.5, color: t.clay }}>
+                              Бүс {z.id} · {z.ha.toFixed(z.ha >= 10 ? 1 : 2)} га · NDVI {z.mean.toFixed(2)}
+                            </button>
+                          ))}
+                          <div style={{ fontSize: 10.5, color: t.muted, marginTop: 6, lineHeight: 1.4 }}>
+                            Голчоос {NDVI_GAP.toFixed(2)}-аар доош, хажуу залгаа пикселийг нэгтгэсэн, {MIN_ZONE_HA} га-аас том.
+                            Захын 10 м-ийг хассан. Эх: Copernicus Sentinel-2 L2A, Microsoft Planetary Computer.
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}

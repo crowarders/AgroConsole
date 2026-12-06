@@ -1,10 +1,10 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-/* Локал хөгжүүлэлтэд (`npm run dev`) /api/chat болон /api/fields serverless функцийг Vite дотор
-   ажиллуулна — `vercel dev` шаардлагагүй. AI түлхүүрийг .env.local файлд ANTHROPIC_API_KEY=... гэж
-   тавина (.gitignore-д орсон). Талбайн хилд түлхүүр хэрэггүй. Production-д Vercel өөрөө api/*.js-ийг
-   ажиллуулдаг тул энэ залгаас нөлөөлөхгүй. */
+/* Локал хөгжүүлэлтэд (`npm run dev`) /api/chat, /api/fields, /api/ndvi serverless функцийг
+   Vite дотор ажиллуулна — `vercel dev` шаардлагагүй. AI түлхүүрийг .env.local файлд
+   ANTHROPIC_API_KEY=... гэж тавина (.gitignore-д орсон). Талбайн хил болон NDVI-д түлхүүр хэрэггүй.
+   Production-д Vercel өөрөө api/*.js-ийг ажиллуулдаг тул энэ залгаас нөлөөлөхгүй. */
 function devApi(env) {
   return {
     name: 'dev-api-chat',
@@ -29,6 +29,7 @@ function devApi(env) {
       };
       mount('/api/chat', '/api/chat.js');
       mount('/api/fields', '/api/fields.js');
+      mount('/api/ndvi', '/api/ndvi.js');
     },
   };
 }
