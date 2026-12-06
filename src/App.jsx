@@ -21,6 +21,7 @@ import { makeSimPhotos } from "./droneSim.js";
 import AgroWeather from "./weather/AgroWeather.jsx";
 import StaffFinance from "./staff/StaffFinance.jsx";
 import FieldMap, { FieldSketch } from "./fields/FieldMap.jsx";
+import { ringKey } from "./fields/ndvi.js";
 
 const THEME_KEY = "agroconsole.theme";
 const tug = (n) => "₮" + fmt(Math.round(n / 1000) * 1000);
@@ -142,6 +143,14 @@ function derive(f) {
   return { ...f, c, growth, nAvail, pAvail, kAvail, nNeed, pNeed, kNeed, recN, recP, recK,
     urea, dap, kcl, ureaT, dapT, kclT, cost, yieldPred, yieldPot, yieldTn,
     healthF, nutF, weedF, moistF, flags, status, weedLvl, weedAdvice, herb };
+}
+
+function liveNdviObs(f) {
+  const o = f && f.ndviObs;
+  if (!o || typeof o.mean !== "number") return null;
+  if (Math.abs(Number(f.ndvi) - o.mean) > 0.02) return null;
+  if (o.ringKey && Array.isArray(f.ring) && o.ringKey !== ringKey(f.ring)) return null;
+  return o;
 }
 
 const STATUS = {
@@ -372,9 +381,11 @@ function Dashboard({ D, totals, fields, go }) {
   const yieldByField = [...D].sort((a, b) => b.yieldTn - a.yieldTn)
     .map((f) => ({ name: f.id, tn: +f.yieldTn.toFixed(0), color: f.c.color }));
 
+  const satN = D.filter((f) => liveNdviObs(f)).length;
+  const ndviSub = satN === 0 ? "NDVI индекс" : satN === D.length ? "хиймэл дагуулын NDVI" : `NDVI · ${satN} талбай хиймэл дагуулаас`;
   const kpis = [
     { label: "Нийт талбай", v: fmt(totals.ha) + " га", sub: totals.n + " талбай", icon: Ruler, c: t.green },
-    { label: "Дундаж эрүүл байдал", v: fmt(totals.ndvi * 100) + "%", sub: "NDVI индекс", icon: Leaf, c: t.olive },
+    { label: "Дундаж эрүүл байдал", v: fmt(totals.ndvi * 100) + "%", sub: ndviSub, icon: Leaf, c: t.olive },
     { label: "Таамаглал ургац", v: fmt(totals.yieldTn) + " тн", sub: fmt(totals.yieldTn / totals.ha, 1) + " тн/га", icon: TrendingUp, c: t.wheat },
     { label: "Анхаарал шаардсан", v: totals.attn + " талбай", sub: totals.attn ? "хяналт шаардлагатай" : "бүх талбай хэвийн", icon: AlertTriangle, c: totals.attn ? t.clay : t.green },
   ];
@@ -458,6 +469,7 @@ function Fields({ D, sel, setSel }) {
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(200px,1fr))", gap: 12 }}>
         {D.map((f) => {
           const on = sel?.id === f.id;
+          const obs = liveNdviObs(f);
           return (
             <button key={f.id} onClick={() => setSel(on ? null : f.id)} style={{ textAlign: "left",
               cursor: "pointer", background: t.panel, borderRadius: 13, padding: 15,
@@ -472,6 +484,7 @@ function Fields({ D, sel, setSel }) {
               </div>
               <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 11 }}>
                 {f.c.label} · {f.ha} га · {f.growth.label}
+                {obs && <div style={{ color: t.olive, marginTop: 2 }}>Хиймэл дагуул · {obs.date} · NDVI {obs.mean.toFixed(2)}</div>}
               </div>
               <NPKBar label="N (азот)" avail={f.nAvail} need={f.nNeed} color={t.green} />
               <NPKBar label="P (фосфор)" avail={f.pAvail} need={f.pNeed} color={t.olive} />
@@ -492,6 +505,8 @@ function Fields({ D, sel, setSel }) {
 }
 
 function FieldDetail({ f, onClose }) {
+  const obs = liveNdviObs(f);
+  const zoneHa = obs ? (obs.zones || []).reduce((s, z) => s + (z.ha || 0), 0) : 0;
   return (
     <Card style={{ position: "sticky", top: 16 }}>
       <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
@@ -515,6 +530,20 @@ function FieldDetail({ f, onClose }) {
       </div>
 
       <GrowthTimeline growth={f.growth} />
+
+      {obs && (
+        <div style={{ fontSize: 12, color: t.sub, background: t.panel2, borderRadius: 9, padding: "8px 10px", marginBottom: 12, lineHeight: 1.45 }}>
+          <div style={{ fontWeight: 650, color: t.ink, marginBottom: 2 }}>Хиймэл дагуулын NDVI · {obs.date}</div>
+          <div style={{ fontFamily: mono }}>
+            Дундаж {obs.mean.toFixed(2)} · голч {Number(obs.median).toFixed(2)} · доод 10% {Number(obs.p10).toFixed(2)} · дээд 10% {Number(obs.p90).toFixed(2)}
+          </div>
+          <div>
+            {(obs.zones || []).length
+              ? `Асуудалтай бүс ${obs.zones.length} · ${zoneHa.toFixed(1)} га`
+              : "Асуудалтай бүс илрээгүй."}
+          </div>
+        </div>
+      )}
 
       <div className="flex items-center" style={{ gap: 14, marginBottom: 16 }}>
         <Ring value={f.ndvi * 100} color={t.olive} label="эрүүл" />
@@ -762,8 +791,8 @@ function FieldSetup({ fields, setFields, onReset, goNext, onOpenMap }) {
 
       <div style={{ fontSize: 11, fontFamily: mono, color: t.muted, lineHeight: 1.7 }}>
         N/P/K, чийг, хог ургамал, NDVI зэрэг нарийн үзүүлэлтийг тариалангийн төрлөөр дундаж утгаар автоматаар
-        онооно. Эдгээрийг Талбайн бүртгэл цэсээс тус тусад нь нарийвчлах, эсвэл АгроДрон цэснээс дроны
-        зургаар шинэчлэх боломжтой. <b>Үе шат</b> баганыг гараар сонгохгүй — зөвхөн <b>тарьсан огноогоор</b>
+        онооно. NDVI-г Талбайн хил дээрээс Sentinel-2-оор авбал тэр дундаж энд орно. АгроДрон цэснээс дроны
+        зургаар мөн шинэчилж болно. <b>Үе шат</b> баганыг гараар сонгохгүй — зөвхөн <b>тарьсан огноогоор</b>
         буудай, рапс тус бүрийн жинхэнэ агротехникийн дарааллаар (соёолол → ... → хураалт) автоматаар тооцно.
       </div>
 
