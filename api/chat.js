@@ -8,16 +8,20 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return res.status(500).json({ error: 'API key тохируулаагүй байна' });
+  if (!apiKey) return res.status(500).json({ error: 'ANTHROPIC_API_KEY тохируулаагүй байна (Vercel → Settings → Environment Variables; локалд .env.local файл).' });
 
   try {
+    const headers = {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+    };
+    // `fallbacks` (татгалзсан хүсэлтийг өөр загвараар сервер талд давтах) нь beta header шаардана
+    if (req.body && req.body.fallbacks) headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-      },
+      headers,
       body: JSON.stringify(req.body),
     });
 

@@ -10,40 +10,18 @@ import {
   Plane, Upload, Crosshair, MapPinned, X, Settings2, Plus, Trash2, Copy,
   Snowflake, Wind, Sun, Moon, Thermometer, RefreshCw, Layers, ShieldCheck,
   Coins, Wallet, CalendarDays, Tractor, Scissors, Sprout as SproutIcon, Clock,
+  ScanSearch, BookOpen, Activity, Users,
 } from "lucide-react";
 
-/* ─────────────────────────  ТӨРХ (theme)  ─────────────────────────
-   Утгууд нь CSS хувьсагч руу заадаг тул компонентуудыг өөрчлөлгүйгээр
-   dark/light хооронд сэлгэнэ. Жинхэнэ өнгөнүүд THEME_CSS-д тодорхойлогдоно. */
-const t = {
-  bg: "var(--bg)", panel: "var(--panel)", panel2: "var(--panel2)", line: "var(--line)",
-  ink: "var(--ink)", sub: "var(--sub)", muted: "var(--muted)",
-  green: "var(--green)", greenDk: "var(--greenDk)", greenLt: "var(--greenLt)",
-  wheat: "var(--wheat)", wheatLt: "var(--wheatLt)", olive: "var(--olive)",
-  clay: "var(--clay)", clayLt: "var(--clayLt)", sky: "var(--sky)",
-};
-const THEME_CSS = `
-  :root {
-    --bg: #EAEDE5; --panel: #FBFCF9; --panel2: #F2F4EC; --line: #D8DCCF;
-    --ink: #182019; --sub: #5C6359; --muted: #818877;
-    --green: #2F5B44; --greenDk: #1D3B2C; --greenLt: #E4EDE4;
-    --wheat: #C08A2B; --wheatLt: #F4E9CF; --olive: #7B8A2A;
-    --clay: #B24A31; --clayLt: #F1DCD3; --sky: #3E6E8E;
-  }
-  :root[data-theme="dark"] {
-    --bg: #11140D; --panel: #191F15; --panel2: #20281A; --line: #303B27;
-    --ink: #E9EDE2; --sub: #A9B39B; --muted: #7C8770;
-    --green: #5FB088; --greenDk: #3F7A5C; --greenLt: #1D2E20;
-    --wheat: #E3AE49; --wheatLt: #332911; --olive: #B4C558;
-    --clay: #E37456; --clayLt: #3A2018; --sky: #74AEDA;
-  }
-`;
-const THEME_KEY = "agroconsole.theme";
-const mono = "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
-const sans = "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
+/* Төрх (theme), нийтлэг жижиг хэрэгслүүд ui.jsx-д; EXIF/GPS туслахууд geo.js-д. */
+import { t, THEME_CSS, mono, sans, clamp, fmt, Card } from "./ui.jsx";
+import { readExifGPS, nearestField } from "./geo.js";
+import { Scout, ScoutRef } from "./Scout.jsx";
+import { makeSimPhotos } from "./droneSim.js";
+import AgroWeather from "./weather/AgroWeather.jsx";
+import StaffFinance from "./staff/StaffFinance.jsx";
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const fmt = (n, d = 0) => Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const THEME_KEY = "agroconsole.theme";
 const tug = (n) => "₮" + fmt(Math.round(n / 1000) * 1000);
 
 /* ─────────────────────────  АГРОНОМИЙН ЗАГВАР  ───────────────────────── */
@@ -172,11 +150,6 @@ const STATUS = {
 };
 
 /* ─────────────────────────  ЖИЖИГ КОМПОНЕНТУУД  ───────────────────────── */
-const Card = ({ children, style, pad = true }) => (
-  <div style={{ background: t.panel, border: `1px solid ${t.line}`, borderRadius: 14,
-    padding: pad ? 18 : 0, ...style }}>{children}</div>
-);
-
 const NPKBar = ({ label, avail, need, color }) => {
   const pct = clamp((avail / need) * 100, 0, 100);
   const ok = pct >= 85;
@@ -259,6 +232,11 @@ export default function App() {
   const applyNdvi = (updates) => // updates: { fieldId: ndvi }
     setFields((prev) => prev.map((f) => (updates[f.id] != null ? { ...f, ndvi: updates[f.id] } : f)));
 
+  // АгроДрон «Таних систем»-ийн шинжилсэн зургууд — цэс сэлгэхэд алдагдахгүйн тулд энд хадгална
+  const [scans, setScans] = useState([]);
+  const applyWeed = (id, pct) =>
+    setFields((prev) => prev.map((f) => (f.id === id ? { ...f, weed: clamp(Math.round(pct), 0, 100) } : f)));
+
   const D = useMemo(() => fields.map(derive), [fields]);
   const totals = useMemo(() => {
     const ha = D.reduce((s, f) => s + f.ha, 0);
@@ -282,6 +260,7 @@ export default function App() {
     { k: "weed", label: "Хог ургамал", icon: Bug },
     { k: "yield", label: "Ургацын таамаглал", icon: TrendingUp },
     { k: "econ", label: "Эдийн засаг", icon: Coins },
+    { k: "staff", label: "Ажилчид · Санхүү", icon: Users },
     { k: "calendar", label: "Хуанли", icon: CalendarDays },
     { k: "weather", label: "Цаг агаар", icon: CloudRain },
     { k: "drought", label: "Ган · Хөрсний чийг", icon: Sun },
@@ -365,10 +344,12 @@ export default function App() {
           {tab === "weed" && <Weeds D={D} />}
           {tab === "yield" && <Yield D={D} totals={totals} />}
           {tab === "econ" && <Economics D={D} />}
+          {tab === "staff" && <StaffFinance D={D} totals={totals} />}
           {tab === "calendar" && <Calendar D={D} />}
-          {tab === "weather" && <Weather fields={fields} />}
+          {tab === "weather" && <AgroWeather D={D} />}
           {tab === "drought" && <Drought fields={fields} />}
-          {tab === "drone" && <Drone D={D} fields={fields} applyNdvi={applyNdvi} />}
+          {tab === "drone" && <Drone D={D} fields={fields} applyNdvi={applyNdvi} applyWeed={applyWeed}
+            scans={scans} setScans={setScans} />}
           {tab === "ai" && <Advisor D={D} totals={totals} />}
         </main>
 
@@ -1458,265 +1439,7 @@ function Calendar({ D }) {
   );
 }
 
-/* ═══════════════════════  ЦАГ АГААР  ═══════════════════════ */
-
-// WMO цаг агаарын код → монгол тайлбар, эмож
-function wmo(code) {
-  const m = {
-    0: ["Цэлмэг", "☀️"], 1: ["Багавтар үүлтэй", "🌤️"], 2: ["Үүлшинэ", "⛅"], 3: ["Бүрхэг", "☁️"],
-    45: ["Манан", "🌫️"], 48: ["Хярууны манан", "🌫️"],
-    51: ["Шиврээ бороо", "🌦️"], 53: ["Шиврээ бороо", "🌦️"], 55: ["Их шиврээ", "🌧️"],
-    61: ["Бага зэрэг бороо", "🌦️"], 63: ["Бороо", "🌧️"], 65: ["Их бороо", "🌧️"],
-    66: ["Хүйтэн бороо", "🌧️"], 67: ["Их хүйтэн бороо", "🌧️"],
-    71: ["Бага цас", "🌨️"], 73: ["Цас", "🌨️"], 75: ["Их цас", "❄️"], 77: ["Цасан ширхэг", "🌨️"],
-    80: ["Аадар бороо", "🌦️"], 81: ["Аадар бороо", "🌧️"], 82: ["Хүчтэй аадар", "⛈️"],
-    85: ["Цасан аадар", "🌨️"], 86: ["Их цасан аадар", "❄️"],
-    95: ["Аянга цахилгаан", "⛈️"], 96: ["Мөндөртэй аянга", "⛈️"], 99: ["Хүчтэй мөндөр", "⛈️"],
-  };
-  return m[code] || ["—", "🌡️"];
-}
-
-const WEEKDAY = ["Ням", "Дав", "Мяг", "Лха", "Пүр", "Баа", "Бям"];
-function dayLabel(iso, i) {
-  if (i === 0) return "Өнөөдөр";
-  if (i === 1) return "Маргааш";
-  const d = new Date(iso + "T00:00:00");
-  return WEEKDAY[d.getDay()] + " " + (d.getMonth() + 1) + "/" + d.getDate();
-}
-
-function Weather({ fields }) {
-  const [data, setData] = useState(null);
-  const [busy, setBusy] = useState(true);
-  const [err, setErr] = useState("");
-
-  // Талбайнуудын төвийн координат (эсвэл Сэлэнгэ/Дархан бүсийн анхдагч)
-  const loc = useMemo(() => {
-    const withGps = fields.filter((f) => f.lat != null && f.lng != null);
-    if (!withGps.length) return { lat: 49.62, lng: 105.90 };
-    return {
-      lat: withGps.reduce((s, f) => s + f.lat, 0) / withGps.length,
-      lng: withGps.reduce((s, f) => s + f.lng, 0) / withGps.length,
-    };
-  }, [fields]);
-
-  async function load() {
-    setBusy(true); setErr("");
-    try {
-      const url = "https://api.open-meteo.com/v1/forecast?latitude=" + loc.lat.toFixed(3) +
-        "&longitude=" + loc.lng.toFixed(3) +
-        "&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,weather_code" +
-        "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max" +
-        "&timezone=Asia%2FUlaanbaatar&forecast_days=7&wind_speed_unit=ms";
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("http " + res.status);
-      setData(await res.json());
-    } catch (e) {
-      setErr("Цаг агаарын мэдээ авахад алдаа гарлаа. Интернэт холболтоо шалгаад дахин оролдоно уу.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [loc.lat, loc.lng]);
-
-  const days = useMemo(() => {
-    if (!data?.daily) return [];
-    const d = data.daily;
-    return d.time.map((iso, i) => ({
-      iso, i,
-      label: dayLabel(iso, i),
-      code: d.weather_code[i],
-      tmax: d.temperature_2m_max[i],
-      tmin: d.temperature_2m_min[i],
-      precip: d.precipitation_sum[i] ?? 0,
-      pprob: d.precipitation_probability_max[i] ?? 0,
-      wind: d.wind_speed_10m_max[i] ?? 0,
-    }));
-  }, [data]);
-
-  // Агрономийн анхааруулга
-  const advisories = useMemo(() => {
-    if (!days.length) return [];
-    const list = [];
-    const totalPrecip = days.reduce((s, d) => s + d.precip, 0);
-    const frostDays = days.filter((d) => d.tmin <= 0);
-    const sprayDays = days.filter((d) => d.wind < 5 && d.pprob < 40 && d.precip < 1);
-    const rainDays = days.filter((d) => d.precip >= 10);
-    const windDays = days.filter((d) => d.wind >= 8);
-
-    if (frostDays.length)
-      list.push({ tone: "crit", icon: Snowflake,
-        title: "Хярууны эрсдэл",
-        text: frostDays.map((d) => d.label + " (" + fmt(d.tmin, 0) + "°)").join(", ") +
-          " — цантах магадлалтай. Соёолол/цэцэглэлтийн үед онцгой болгоомжил." });
-
-    list.push({ tone: totalPrecip < 8 ? "warn" : "ok", icon: Droplets,
-      title: "7 хоногийн хур тунадас: " + fmt(totalPrecip, 1) + " мм",
-      text: totalPrecip < 8
-        ? "Хуурайших хандлагатай. Чийгийн нөөцөө хэмнэ, шаардлагатай бол усалгаа төлөвл."
-        : "Тохиромжтой хур тунадас хүлээгдэж байна. Азотын бордоог борооны өмнө тарааж болно." });
-
-    if (sprayDays.length)
-      list.push({ tone: "ok", icon: Wind,
-        title: "Шүршилтэнд тохиромжтой өдрүүд",
-        text: sprayDays.map((d) => d.label).join(", ") +
-          " — салхи сул (<5 м/с), бороогүй. Гербицид/фунгицид шүршихэд тохиромжтой." });
-    else
-      list.push({ tone: "warn", icon: Wind,
-        title: "Шүршилтэнд тохиромжгүй долоо хоног",
-        text: "Салхи ихтэй эсвэл бороотой. Дрейф (хий зөөгдөлт)-ээс сэргийлж шүршилтийг хойшлуул." });
-
-    if (rainDays.length)
-      list.push({ tone: "warn", icon: CloudRain,
-        title: "Их бороо хүлээгдэж байна",
-        text: rainDays.map((d) => d.label + " (" + fmt(d.precip, 0) + "мм)").join(", ") +
-          " — талбайн ажлыг урьдчилан төлөвлө, машин механизмын зөөлөн хөрсний эрсдэлийг тооц." });
-
-    if (windDays.length)
-      list.push({ tone: "warn", icon: Wind,
-        title: "Салхи ихтэй өдрүүд",
-        text: windDays.map((d) => d.label + " (" + fmt(d.wind, 0) + "м/с)").join(", ") + " — шүршилт, тоос хийсэлтээс болгоомжил." });
-
-    return list;
-  }, [days]);
-
-  const cur = data?.current;
-  const chartData = days.map((d) => ({
-    name: d.label.replace("Өнөөдөр", "Өнөөдөр").slice(0, 6),
-    precip: +d.precip.toFixed(1), tmax: Math.round(d.tmax), tmin: Math.round(d.tmin),
-  }));
-
-  const TONE = {
-    ok:   { c: t.green, bg: t.greenLt },
-    warn: { c: t.wheat, bg: t.wheatLt },
-    crit: { c: t.clay,  bg: t.clayLt },
-  };
-
-  return (
-    <div className="flex" style={{ flexDirection: "column", gap: 16 }}>
-      {/* Толгой + одоогийн байдал */}
-      <Card>
-        <div className="flex items-center justify-between" style={{ flexWrap: "wrap", gap: 12 }}>
-          <div className="flex items-center" style={{ gap: 12 }}>
-            <div style={{ fontSize: 34 }}>{cur ? wmo(cur.weather_code)[1] : "🌡️"}</div>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 15 }}>
-                Тариалангийн бүс · {loc.lat.toFixed(2)}, {loc.lng.toFixed(2)}
-              </div>
-              <div style={{ fontSize: 12, color: t.muted, fontFamily: mono }}>
-                {busy ? "Ачааллаж байна..." : cur ? wmo(cur.weather_code)[0] : "—"}
-                {cur && ` · Чийгшил ${fmt(cur.relative_humidity_2m)}%`}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center" style={{ gap: 18 }}>
-            {cur && (
-              <>
-                <Metric icon={Thermometer} c={t.clay} v={fmt(cur.temperature_2m, 0) + "°"} l="Одоо" />
-                <Metric icon={Droplets} c={t.sky} v={fmt(cur.precipitation, 1) + "мм"} l="Тунадас" />
-                <Metric icon={Wind} c={t.olive} v={fmt(cur.wind_speed_10m, 0) + "м/с"} l="Салхи" />
-              </>
-            )}
-            <button onClick={load} disabled={busy} className="flex items-center" style={{ gap: 6,
-              padding: "8px 12px", borderRadius: 9, border: `1px solid ${t.line}`, background: t.panel2,
-              color: t.green, fontFamily: sans, fontSize: 12.5, fontWeight: 600, cursor: busy ? "default" : "pointer" }}>
-              <RefreshCw size={13} className={busy ? "spin" : ""} /> Шинэчлэх
-            </button>
-          </div>
-        </div>
-      </Card>
-
-      {err && (
-        <Card style={{ background: t.clayLt, borderColor: t.clay }}>
-          <div className="flex items-center" style={{ gap: 8, color: t.clay, fontSize: 13 }}>
-            <AlertTriangle size={16} /> {err}
-          </div>
-        </Card>
-      )}
-
-      {busy && !data && (
-        <Card>
-          <div className="flex items-center justify-center" style={{ gap: 8, color: t.sub, fontSize: 13, padding: 30 }}>
-            <Loader2 size={16} className="spin" /> Open-Meteo-оос 7 хоногийн мэдээ татаж байна...
-          </div>
-        </Card>
-      )}
-
-      {days.length > 0 && (
-        <>
-          {/* 7 хоногийн карт */}
-          <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 10 }}>
-            {days.map((d) => {
-              const [desc, emo] = wmo(d.code);
-              const frost = d.tmin <= 0;
-              return (
-                <Card key={d.iso} style={{ padding: 13, borderColor: frost ? t.clay : t.line }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: t.sub, marginBottom: 6 }}>{d.label}</div>
-                  <div style={{ fontSize: 26, marginBottom: 4 }}>{emo}</div>
-                  <div style={{ fontSize: 10.5, color: t.muted, marginBottom: 8, minHeight: 26, lineHeight: 1.25 }}>{desc}</div>
-                  <div className="flex items-center" style={{ gap: 6, fontFamily: mono, marginBottom: 5 }}>
-                    <span style={{ fontSize: 15, fontWeight: 700, color: t.ink }}>{fmt(d.tmax, 0)}°</span>
-                    <span style={{ fontSize: 12, color: frost ? t.clay : t.muted }}>{fmt(d.tmin, 0)}°</span>
-                    {frost && <Snowflake size={12} color={t.clay} />}
-                  </div>
-                  <div className="flex items-center justify-between" style={{ fontSize: 10.5, fontFamily: mono, color: t.sky }}>
-                    <span className="flex items-center" style={{ gap: 3 }}><Droplets size={11} />{fmt(d.precip, 1)}мм</span>
-                    <span style={{ color: t.muted }}>{fmt(d.pprob, 0)}%</span>
-                  </div>
-                  <div className="flex items-center" style={{ gap: 3, fontSize: 10.5, fontFamily: mono, color: t.olive, marginTop: 3 }}>
-                    <Wind size={11} />{fmt(d.wind, 0)} м/с
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-
-          {/* График */}
-          <Card>
-            <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Хур тунадас ба температур</div>
-            <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 14 }}>багана = тунадас (мм) · шугам = өдрийн их/бага температур (°C)</div>
-            <ResponsiveContainer width="100%" height={250}>
-              <ComposedChart data={chartData} margin={{ left: -18, right: 6 }}>
-                <CartesianGrid strokeDasharray="2 4" stroke={t.line} vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
-                <YAxis yAxisId="p" tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
-                <YAxis yAxisId="t" orientation="right" tick={{ fontSize: 10, fill: t.muted }} axisLine={false} tickLine={false} />
-                <Tooltip cursor={{ fill: t.panel2 }} contentStyle={{ borderRadius: 8, border: `1px solid ${t.line}`, fontSize: 12, fontFamily: mono }} />
-                <Bar yAxisId="p" dataKey="precip" fill={t.sky} radius={[4, 4, 0, 0]} name="Тунадас (мм)" />
-                <Line yAxisId="t" type="monotone" dataKey="tmax" stroke={t.clay} strokeWidth={2} dot={{ r: 2 }} name="Их темп (°)" />
-                <Line yAxisId="t" type="monotone" dataKey="tmin" stroke={t.sky} strokeWidth={2} strokeDasharray="4 3" dot={{ r: 2 }} name="Бага темп (°)" />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </Card>
-
-          {/* Агрономийн зөвлөмж */}
-          <Card>
-            <div className="flex items-center" style={{ gap: 7, fontWeight: 600, fontSize: 14, marginBottom: 12 }}>
-              <Sparkles size={15} color={t.green} /> Агрономийн анхааруулга
-            </div>
-            <div className="flex" style={{ flexDirection: "column", gap: 9 }}>
-              {advisories.map((a, i) => (
-                <div key={i} className="flex" style={{ gap: 11, background: TONE[a.tone].bg,
-                  borderRadius: 10, padding: "11px 13px", borderLeft: `3px solid ${TONE[a.tone].c}` }}>
-                  <a.icon size={16} color={TONE[a.tone].c} style={{ flexShrink: 0, marginTop: 1 }} />
-                  <div>
-                    <div style={{ fontSize: 12.5, fontWeight: 600, color: t.ink }}>{a.title}</div>
-                    <div style={{ fontSize: 11.5, color: t.sub, marginTop: 2, lineHeight: 1.5 }}>{a.text}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </>
-      )}
-
-      <div style={{ fontSize: 10.5, fontFamily: mono, color: t.muted, lineHeight: 1.6 }}>
-        Эх сурвалж: Open-Meteo (үнэгүй). Координатыг талбайнуудын дунджаар авна. Бодит шийдвэрт орон нутгийн
-        цаг уурын мэдээ болон агрономичийн зөвлөгөөг нэмж тулгуурлана.
-      </div>
-    </div>
-  );
-}
+/* ЦАГ АГААР: нарийвчилсан агро цаг агаарын систем → src/weather/ (AgroWeather.jsx) */
 
 const Metric = ({ icon: I, c, v, l }) => (
   <div style={{ textAlign: "center" }}>
@@ -2086,71 +1809,6 @@ function Drought({ fields }) {
 
 /* ═══════════════════════  АГРОДРОН МОДУЛЬ  ═══════════════════════ */
 
-/* --- JPEG-ээс GPS/EXIF метадата задлах (гуравдагч сангүй, цэвэр JS) --- */
-function readExifGPS(buf) {
-  try {
-    const dv = new DataView(buf);
-    if (dv.getUint16(0) !== 0xffd8) return null; // JPEG биш
-    let off = 2;
-    while (off < dv.byteLength) {
-      if (dv.getUint16(off) === 0xffe1) { // APP1 (Exif)
-        const app1 = off + 4;
-        if (dv.getUint32(app1) !== 0x45786966) return null; // "Exif"
-        return parseTiff(dv, app1 + 6);
-      }
-      if ((dv.getUint16(off) & 0xff00) !== 0xff00) break;
-      off += 2 + dv.getUint16(off + 2);
-    }
-  } catch (e) { /* алдаа — GPS алга */ }
-  return null;
-}
-
-function parseTiff(dv, base) {
-  const le = dv.getUint16(base) === 0x4949; // "II" бол little-endian
-  const u16 = (o) => dv.getUint16(base + o, le);
-  const u32 = (o) => dv.getUint32(base + o, le);
-  const ifd0 = u32(4);
-  let gpsPtr = 0, dateTime = "";
-  const n0 = u16(ifd0);
-  for (let i = 0; i < n0; i++) {
-    const e = ifd0 + 2 + i * 12;
-    const tag = u16(e);
-    if (tag === 0x8825) gpsPtr = u32(e + 8);          // GPS IFD заагч
-    if (tag === 0x0132) dateTime = readAscii(dv, base, u32(e + 8), le); // огноо
-  }
-  if (!gpsPtr) return dateTime ? { dateTime } : null;
-
-  const nG = u16(gpsPtr);
-  let latRef = "N", lngRef = "E", lat = null, lng = null;
-  const rational3 = (o) => [readRat(dv, base, o, le), readRat(dv, base, o + 8, le), readRat(dv, base, o + 16, le)];
-  for (let i = 0; i < nG; i++) {
-    const e = gpsPtr + 2 + i * 12;
-    const tag = u16(e), valOff = u32(e + 8);
-    if (tag === 0x0001) latRef = String.fromCharCode(dv.getUint8(base + e + 8));
-    if (tag === 0x0003) lngRef = String.fromCharCode(dv.getUint8(base + e + 8));
-    if (tag === 0x0002) lat = dms(rational3(valOff));
-    if (tag === 0x0004) lng = dms(rational3(valOff));
-  }
-  if (lat == null || lng == null) return dateTime ? { dateTime } : null;
-  if (latRef === "S") lat = -lat;
-  if (lngRef === "W") lng = -lng;
-  return { lat, lng, dateTime };
-}
-
-const readRat = (dv, base, o, le) => {
-  const num = dv.getUint32(base + o, le), den = dv.getUint32(base + o + 4, le);
-  return den ? num / den : 0;
-};
-const dms = ([d, m, s]) => d + m / 60 + s / 3600;
-function readAscii(dv, base, off, le) {
-  let s = "";
-  for (let i = 0; i < 20; i++) {
-    const c = dv.getUint8(base + off + i);
-    if (!c) break; s += String.fromCharCode(c);
-  }
-  return s;
-}
-
 /* --- RGB зурагнаас ургамлын индекс (VARI) → NDVI прокси --- */
 async function imageHealth(file) {
   const bmp = await createImageBitmap(file);
@@ -2174,25 +1832,47 @@ async function imageHealth(file) {
   return { vari, ndvi, thumb };
 }
 
-/* --- Хамгийн ойрын талбайг GPS-ээр олох (км) --- */
-function nearestField(lat, lng, fields) {
-  let best = null, bd = Infinity;
-  for (const f of fields) {
-    const dx = (f.lat - lat) * 111;
-    const dy = (f.lng - lng) * 111 * Math.cos((lat * Math.PI) / 180);
-    const d = Math.hypot(dx, dy);
-    if (d < bd) { bd = d; best = f; }
-  }
-  return { field: best, km: bd };
+/* ─────────────────────────  АГРОДРОН UI  ───────────────────────── */
+function Drone({ D, fields, applyNdvi, applyWeed, scans, setScans }) {
+  const [mode, setMode] = useState("scout");
+  const MODES = [
+    { k: "scout", label: "Таних систем", icon: ScanSearch },
+    { k: "ndvi", label: "Эрүүл байдал · NDVI", icon: Activity },
+    { k: "ref", label: "Тэмцэх аргын лавлах", icon: BookOpen },
+  ];
+  return (
+    <div className="flex" style={{ flexDirection: "column", gap: 16 }}>
+      <div className="flex" style={{ gap: 4, background: t.panel2, border: `1px solid ${t.line}`, borderRadius: 11,
+        padding: 4, alignSelf: "flex-start", flexWrap: "wrap" }}>
+        {MODES.map((m) => {
+          const on = mode === m.k;
+          return (
+            <button key={m.k} onClick={() => setMode(m.k)} aria-pressed={on} className="flex items-center"
+              style={{ gap: 7, padding: "8px 14px", borderRadius: 8, border: "none", cursor: "pointer", fontFamily: sans,
+                fontSize: 13, fontWeight: on ? 600 : 500, background: on ? t.panel : "transparent",
+                color: on ? t.green : t.sub, boxShadow: on ? `0 0 0 1px ${t.line}` : "none" }}>
+              <m.icon size={14} /> {m.label}
+            </button>
+          );
+        })}
+      </div>
+      {mode === "scout" && <Scout fields={fields} scans={scans} setScans={setScans} applyWeed={applyWeed} />}
+      {mode === "ref" && <ScoutRef />}
+      {/* NDVI дэлгэцийг нуухдаа устгахгүй — оруулсан зургууд дэд цэс сэлгэхэд хадгалагдана */}
+      <div style={{ display: mode === "ndvi" ? "block" : "none" }}>
+        <DroneNdvi D={D} fields={fields} applyNdvi={applyNdvi} />
+      </div>
+    </div>
+  );
 }
 
-/* ─────────────────────────  АГРОДРОН UI  ───────────────────────── */
-function Drone({ D, fields, applyNdvi }) {
+function DroneNdvi({ D, fields, applyNdvi }) {
   const [photos, setPhotos] = useState([]);
   const [busy, setBusy] = useState(false);
   const [applied, setApplied] = useState(false);
+  const [undo, setUndo] = useState(null);
 
-  async function onFiles(fileList) {
+  async function onFiles(fileList, opts = {}) {
     const files = Array.from(fileList).filter((f) => /image\/(jpe?g|png)/.test(f.type));
     if (!files.length) return;
     setBusy(true); setApplied(false);
@@ -2208,7 +1888,7 @@ function Drone({ D, fields, applyNdvi }) {
         match = nf.km < 5 ? nf.field.id : null; // 5 км дотор бол оноох
       }
       out.push({
-        name: file.name, thumb, vari, ndvi,
+        name: file.name, thumb, vari, ndvi, sim: !!opts.sim,
         lat: gps?.lat ?? null, lng: gps?.lng ?? null,
         date: gps?.dateTime ?? "", match, manual: match, km,
       });
@@ -2230,11 +1910,28 @@ function Drone({ D, fields, applyNdvi }) {
   }, [photos]);
 
   const nGrouped = Object.keys(grouped).length;
+  const hasSim = photos.some((p) => p.sim && p.manual);
 
   function apply() {
     if (!nGrouped) return;
+    // Буцаах боломжтой байлгахын тулд анхны утгыг хадгална (хамгийн эхний утга нь тэргүүлнэ)
+    const snap = Object.fromEntries(Object.keys(grouped).map((id) => [id, D.find((f) => f.id === id).ndvi]));
+    setUndo((u) => ({ ...snap, ...(u || {}) }));
     applyNdvi(grouped);
     setApplied(true);
+  }
+
+  function undoApply() {
+    if (!undo) return;
+    applyNdvi(undo);
+    setUndo(null); setApplied(false);
+  }
+
+  // Туршилт: хуурамч дроны зураг үүсгээд жинхэнэ оруулах урсгалаар дамжуулна
+  async function genSim() {
+    setBusy(true);
+    try { await onFiles(await makeSimPhotos(fields, 8), { sim: true }); }
+    catch (e) { setBusy(false); }
   }
 
   return (
@@ -2261,6 +1958,16 @@ function Drone({ D, fields, applyNdvi }) {
           <div style={{ fontWeight: 600, fontSize: 13.5 }}>Дроны зураг оруулах</div>
           <div style={{ fontSize: 11.5, color: t.muted, marginTop: 3 }}>JPG/PNG · олон зураг сонгож болно · EXIF/GPS-тэй бол илүү сайн</div>
         </label>
+        <div className="flex items-center" style={{ gap: 10, marginTop: 12, flexWrap: "wrap" }}>
+          <button onClick={genSim} disabled={busy} className="flex items-center"
+            style={{ gap: 7, padding: "8px 14px", borderRadius: 9, border: `1px solid ${t.line}`, background: t.panel2,
+              color: t.sub, fontFamily: sans, fontSize: 12.5, fontWeight: 600, cursor: busy ? "default" : "pointer" }}>
+            <Sparkles size={14} color={t.green} /> Туршилтын дроны зураг үүсгэх
+          </button>
+          <span style={{ fontSize: 11.5, color: t.muted }}>
+            8 хуурамч зураг (GPS + огноотой, «ТУРШИЛТ» гэж тэмдэглэгдсэн) — бодит өгөгдөл биш
+          </span>
+        </div>
         {busy && (
           <div className="flex items-center" style={{ gap: 8, color: t.sub, fontSize: 12.5, marginTop: 12 }}>
             <Loader2 size={15} className="spin" /> Зураг боловсруулж, GPS задалж байна...
@@ -2313,6 +2020,18 @@ function Drone({ D, fields, applyNdvi }) {
                 background: nGrouped ? t.green : t.line, color: "#fff", cursor: nGrouped ? "pointer" : "default" }}>
               <Crosshair size={15} /> Эрүүл байдлыг талбайд оноох
             </button>
+            {hasSim && (
+              <div style={{ fontSize: 11.5, color: t.clay, marginTop: 9, lineHeight: 1.5 }}>
+                Туршилтын (хуурамч) зураг орсон байна — оноовол талбайн жинхэнэ NDVI өөрчлөгдөнө. «Буцаах» товчоор сэргээнэ.
+              </div>
+            )}
+            {undo && (
+              <button onClick={undoApply} className="flex items-center justify-center"
+                style={{ width: "100%", gap: 7, padding: "9px", borderRadius: 10, marginTop: 9, border: `1px solid ${t.line}`,
+                  background: t.panel2, color: t.ink, fontFamily: sans, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
+                <RefreshCw size={14} /> Буцаах (анхны NDVI-г сэргээх)
+              </button>
+            )}
             {applied && (
               <div className="flex items-center" style={{ gap: 6, color: t.green, fontSize: 12, marginTop: 9 }}>
                 <CheckCircle2 size={14} /> Шинэчлэгдлээ. Бусад таб дахь ургац/анхаарал автоматаар дахин тооцоологдсон.
@@ -2333,6 +2052,10 @@ function Drone({ D, fields, applyNdvi }) {
                 <div key={i} style={{ border: `1px solid ${t.line}`, borderRadius: 11, overflow: "hidden", background: t.panel }}>
                   <div style={{ position: "relative", height: 96, background: t.panel2 }}>
                     <img src={ph.thumb} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    {ph.sim && (
+                      <span style={{ position: "absolute", top: 6, left: 6, background: "#B45309", color: "#fff",
+                        fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 20 }}>ТУРШИЛТ</span>
+                    )}
                     <span style={{ position: "absolute", top: 6, right: 6, background: hc, color: "#fff",
                       fontSize: 10.5, fontFamily: mono, fontWeight: 600, padding: "2px 7px", borderRadius: 20 }}>
                       NDVI {fmt(ph.ndvi * 100)}%
