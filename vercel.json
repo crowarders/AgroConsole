@@ -1,5 +1,16 @@
 {
+  "functions": {
+    "api/chat.js": {
+      "maxDuration": 60
+    },
+    "api/fields.js": {
+      "maxDuration": 30
+    }
+  },
   "rewrites": [
-    { "source": "/api/chat", "destination": "/api/chat" }
+    {
+      "source": "/api/chat",
+      "destination": "/api/chat"
+    }
   ]
 }
