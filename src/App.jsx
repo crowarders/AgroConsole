@@ -10,7 +10,7 @@ import {
   Plane, Upload, Crosshair, MapPinned, X, Settings2, Plus, Trash2, Copy,
   Snowflake, Wind, Sun, Moon, Thermometer, RefreshCw, Layers, ShieldCheck,
   Coins, Wallet, CalendarDays, Tractor, Scissors, Sprout as SproutIcon, Clock,
-  ScanSearch, BookOpen, Activity, Users,
+  ScanSearch, BookOpen, Activity, Users, LandPlot,
 } from "lucide-react";
 
 /* Төрх (theme), нийтлэг жижиг хэрэгслүүд ui.jsx-д; EXIF/GPS туслахууд geo.js-д. */
@@ -20,6 +20,7 @@ import { Scout, ScoutRef } from "./Scout.jsx";
 import { makeSimPhotos } from "./droneSim.js";
 import AgroWeather from "./weather/AgroWeather.jsx";
 import StaffFinance from "./staff/StaffFinance.jsx";
+import FieldMap, { FieldSketch } from "./fields/FieldMap.jsx";
 
 const THEME_KEY = "agroconsole.theme";
 const tug = (n) => "₮" + fmt(Math.round(n / 1000) * 1000);
@@ -255,6 +256,7 @@ export default function App() {
   const NAV = [
     { k: "dash", label: "Хяналтын самбар", icon: LayoutDashboard },
     { k: "setup", label: "Талбайн тохиргоо", icon: Settings2 },
+    { k: "bounds", label: "Талбайн хил", icon: LandPlot },
     { k: "fields", label: "Талбайн бүртгэл", icon: MapPin },
     { k: "fert", label: "Бордоо", icon: Beaker },
     { k: "weed", label: "Хог ургамал", icon: Bug },
@@ -337,8 +339,9 @@ export default function App() {
         </nav>
 
         <main style={{ padding: "22px 0 60px" }}>
-          {tab === "dash" && <Dashboard D={D} totals={totals} go={(id) => { setSelId(id); setTab("fields"); }} />}
-          {tab === "setup" && <FieldSetup fields={fields} setFields={setFields} onReset={resetFields} goNext={() => setTab("dash")} />}
+          {tab === "dash" && <Dashboard D={D} totals={totals} fields={fields} go={(id) => { setSelId(id); setTab("fields"); }} />}
+          {tab === "setup" && <FieldSetup fields={fields} setFields={setFields} onReset={resetFields} goNext={() => setTab("dash")} onOpenMap={() => setTab("bounds")} />}
+          {tab === "bounds" && <FieldMap fields={fields} setFields={setFields} goDash={() => setTab("dash")} />}
           {tab === "fields" && <Fields D={D} sel={sel} setSel={setSelId} />}
           {tab === "fert" && <Fertilizer D={D} totals={totals} />}
           {tab === "weed" && <Weeds D={D} />}
@@ -363,7 +366,7 @@ export default function App() {
 }
 
 /* ─────────────────────────  ХЯНАЛТЫН САМБАР  ───────────────────────── */
-function Dashboard({ D, totals, go }) {
+function Dashboard({ D, totals, fields, go }) {
   const attnFields = D.filter((f) => f.status !== "ok")
     .sort((a, b) => b.flags.length - a.flags.length);
   const yieldByField = [...D].sort((a, b) => b.yieldTn - a.yieldTn)
@@ -390,6 +393,8 @@ function Dashboard({ D, totals, go }) {
           </Card>
         ))}
       </div>
+
+      <FieldSketch fields={fields} />
 
       <div className="grid" style={{ gridTemplateColumns: "1.5fr 1fr", gap: 16 }}>
         <Card>
@@ -615,7 +620,7 @@ function makeField(i, id, ha, crop) {
   return { id, crop, ha, sown: "05-10", ...defaultStats(crop), ...gridLatLng(i) };
 }
 
-function FieldSetup({ fields, setFields, onReset, goNext }) {
+function FieldSetup({ fields, setFields, onReset, goNext, onOpenMap }) {
   const [numF, setNumF] = useState(String(fields.length || 5));
   const [totalHa, setTotalHa] = useState(String(fields.reduce((s, f) => s + f.ha, 0) || 500));
   const [cropMix, setCropMix] = useState("buudai"); // buudai | raps | mix
@@ -657,6 +662,11 @@ function FieldSetup({ fields, setFields, onReset, goNext }) {
         <div className="flex items-center" style={{ gap: 6, fontSize: 11, fontFamily: mono, color: t.green, marginTop: 8 }}>
           <CheckCircle2 size={13} /> Таны өгөгдөл энэ хөтчид автоматаар хадгалагдана.
         </div>
+        <button onClick={onOpenMap} className="flex items-center" style={{ gap: 7, marginTop: 12, padding: "8px 12px",
+          borderRadius: 9, border: `1px solid ${t.green}`, background: t.panel, color: t.green, fontFamily: sans,
+          fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}>
+          <LandPlot size={14} /> Газрын зургаас талбайн хил илрүүлэх
+        </button>
       </Card>
 
       {/* Хурдан үүсгэгч */}
