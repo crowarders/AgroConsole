@@ -46,17 +46,17 @@ body { margin:0 }
   box-shadow:inset 0 1px 0 #a5cdb388,0 5px 0 #1d4239,0 19px 36px var(--ag-shadow);
 }
 .ag-hero:before {
-  content:""; position:absolute; z-index:-2; inset:0; pointer-events:none;
-  background:repeating-linear-gradient(90deg,#c0dec60b 0 1px,transparent 1px 42px),repeating-linear-gradient(0deg,#c0dec60b 0 1px,transparent 1px 42px);
-  mask-image:linear-gradient(90deg,transparent,#000 38%,#000);
+  content:""; position:absolute; z-index:-1; inset:0; pointer-events:none;
 }
 .ag-hero:after {
   position:absolute; content:""; pointer-events:none; z-index:-1; inset:0;
-  background:linear-gradient(90deg,#142e2df5 0%,#142e2da1 24%,#142e2d00 54%);
+  background:linear-gradient(90deg,#0b1713da 0%,#0b171396 32%,#0d1a1326 60%,transparent 81%),
+    linear-gradient(0deg,#07130f49,transparent 45%);
 }
 .ag-terrain {
-  position:absolute; z-index:-1; pointer-events:none; display:block;
-  right:-8px; top:50%; width:min(76%,850px); height:auto; transform:translateY(-49%);
+  position:absolute; z-index:-2; pointer-events:none; display:block;
+  top:-4%; left:-4%; width:108%; height:108%; object-fit:cover;
+  object-position:center 39%;
 }
 .ag-hero-copy { max-width:61% }
 .ag-eyebrow {
@@ -121,8 +121,8 @@ body { margin:0 }
   .ag-header-actions>button { width:36px!important;height:36px!important }
   .ag-hero { border-radius:17px;padding:21px 16px;min-height:157px }
   .ag-hero h1 { font-size:clamp(25px,7vw,38px);margin-block:7px 8px }
-  .ag-terrain { width:103%;right:-27%;transform:translateY(-49%);opacity:.75 }
-  .ag-hero:after { background:linear-gradient(90deg,#142e2df8 0%,#142e2dc0 37%,transparent 73%) }
+  .ag-terrain { object-position:60% 48% }
+  .ag-hero:after { background:linear-gradient(90deg,#0b1713e8,#0b1713a8 37%,transparent 82%) }
   .ag-hero-copy { max-width:67% }
   .ag-eyebrow { font-size:8px;letter-spacing:.11em;gap:5px; }
   .ag-eyebrow:before { width:11px }
@@ -157,13 +157,10 @@ body { margin:0 }
     animation:ag-field-drift 4.8s both;
   }
   .ag-hero::before {
-    background:
-      radial-gradient(ellipse at center,#d4ec8c38 0%,#98d9a01c 35%,transparent 67%),
-      repeating-linear-gradient(90deg,#c0dec60b 0 1px,transparent 1px 42px),
-      repeating-linear-gradient(0deg,#c0dec60b 0 1px,transparent 1px 42px);
-    background-size:47% 135%,auto,auto;
-    background-repeat:no-repeat,repeat,repeat;
-    background-position:125% 65%,0 0,0 0;
+    background:radial-gradient(ellipse at center,#e1edb22b 0%,#c4de8f0b 36%,transparent 68%);
+    background-size:54% 155%;
+    background-repeat:no-repeat;
+    background-position:196% 65%;
     animation:ag-field-light 4.8s both;
   }
 }
@@ -171,11 +168,11 @@ body { margin:0 }
   .ag-terrain { --ag-drift-x:8px; --ag-drift-y:4px }
 }
 @keyframes ag-field-drift {
-  0%,100% { transform:translate(0,-49%) }
-  39% { transform:translate(var(--ag-drift-x),calc(-49% - var(--ag-drift-y))) scale(1.017) }
-  75% { transform:translate(calc(-.35 * var(--ag-drift-x)),calc(-49% + .28 * var(--ag-drift-y))) }
+  0%,100% { transform:translate(0,0) }
+  39% { transform:translate(var(--ag-drift-x),calc(-1 * var(--ag-drift-y))) scale(1.017) }
+  75% { transform:translate(calc(-.35 * var(--ag-drift-x)),calc(.28 * var(--ag-drift-y))) }
 }
 @keyframes ag-field-light {
-  0%,100% { background-position:196% 65%,0 0,0 0 }
-  55% { background-position:76% 30%,0 0,0 0 }
+  0%,100% { background-position:196% 65% }
+  55% { background-position:76% 30% }
 }

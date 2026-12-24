@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import "./fieldwork.css";
-import terrainArt from "./agro-terrain.svg";
+import terrainArt from "./agro-growing-field.webp";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
   RadialBarChart, RadialBar, PolarAngleAxis,
@@ -327,7 +327,7 @@ export default function App() {
         </header>
 
         <section className="ag-hero" aria-labelledby="ag-hero-title">
-          <img className="ag-terrain" src={terrainArt} width="780" height="340" alt="" />
+          <img className="ag-terrain" src={terrainArt} width="1536" height="1024" alt="" />
           <div className="ag-hero-copy">
             <div className="ag-eyebrow">АГРОКОНСОЛ / АЖЛЫН ОРОН ЗАЙ</div>
             <h1 id="ag-hero-title">Талбайн удирдлага</h1>
