@@ -212,6 +212,56 @@ function loadFields() {
   return SEED;
 }
 
+function AgroBannerScene(){
+  const video=React.useRef(null);
+  const [allowMotion,setAllowMotion]=useState(false);
+  const [ready,setReady]=useState(false);
+  const [playing,setPlaying]=useState(false);
+  useEffect(()=>{
+    const preference=window.matchMedia("(prefers-reduced-motion: reduce)");
+    function sync(){
+      if(preference.matches){
+        video.current?.pause();
+        setReady(false);
+        setPlaying(false);
+      }
+      setAllowMotion(!preference.matches);
+    }
+    sync();
+    if(preference.addEventListener){
+      preference.addEventListener("change",sync);
+      return ()=>preference.removeEventListener("change",sync);
+    }
+    preference.addListener(sync);
+    return ()=>preference.removeListener(sync);
+  },[]);
+  function toggle(){
+    const player=video.current;
+    if(!player)return;
+    if(player.paused)player.play().catch(()=>{});
+    else player.pause();
+  }
+  return <>
+    <img className="ag-terrain" src={terrainArt} width="1536" height="1024" alt="" />
+    {allowMotion&&<>
+      <video ref={video} className="ag-terrain ag-terrain-motion" aria-hidden="true"
+        src={terrainWind} poster={terrainArt} width="1152" height="768"
+        autoPlay loop muted playsInline preload="metadata"
+        onLoadedMetadata={()=>setReady(true)} onError={()=>setReady(false)}
+        onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
+      />
+      {ready&&<button type="button" className="ag-wind-toggle" onClick={toggle}
+        aria-label={playing?"Баннерын хөдөлгөөнийг түр зогсоох":"Баннерын хөдөлгөөнийг үргэлжлүүлэх"}>
+        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+          {playing?<path d="M6 4h2.5v12H6zm5.5 0H14v12h-2.5z"/>:<path d="M6 4v12l10-6z"/>}
+        </svg>
+        {playing?"Түр зогсоох":"Үргэлжлүүлэх"}
+      </button>}
+    </>}
+  </>;
+}
+
+
 export default function App() {
   const [tab, setTab] = useState("dash");
   const [selId, setSelId] = useState(null);
@@ -328,10 +378,7 @@ export default function App() {
         </header>
 
         <section className="ag-hero" aria-labelledby="ag-hero-title">
-          <img className="ag-terrain" src={terrainArt} width="1536" height="1024" alt="" />
-          <video className="ag-terrain ag-terrain-motion" aria-hidden="true" poster={terrainArt} autoPlay muted playsInline preload="none" width="1152" height="768">
-            <source src={terrainWind} type="video/mp4" media="(prefers-reduced-motion: no-preference)" />
-          </video>
+          <AgroBannerScene />
           <div className="ag-hero-copy">
             <div className="ag-eyebrow">АГРОКОНСОЛ / АЖЛЫН ОРОН ЗАЙ</div>
             <h1 id="ag-hero-title">Талбайн удирдлага</h1>
