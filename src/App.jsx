@@ -1,3 +1,4 @@
+import NdviScout from './NdviScout.jsx';
 import React, { useState, useMemo, useEffect } from "react";
 import "./fieldwork.css";
 import terrainArt from "./agro-growing-field.webp";
@@ -2284,6 +2285,8 @@ function Drone({ D, fields, applyNdvi }) {
 
   return (
     <div className="flex" style={{ flexDirection: "column", gap: 16 }}>
+      <NdviScout />
+      <h2 style={{ fontSize: 15, margin: 0 }}>JPG/PNG зургийн тусдаа үнэлгээ · NDVI GeoTIFF биш</h2>
       {/* Тайлбар */}
       <Card style={{ background: t.greenLt, borderColor: t.line }}>
         <div className="flex items-center" style={{ gap: 8, fontWeight: 600, fontSize: 14, marginBottom: 6 }}>
