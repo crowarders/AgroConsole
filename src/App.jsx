@@ -1,4 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
+import "./fieldwork.css";
+import terrainArt from "./agro-growing-field.webp";
+import terrainWind from "./agro-wheat-breeze.mp4";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
   RadialBarChart, RadialBar, PolarAngleAxis,
@@ -14,7 +17,7 @@ import {
 
 /* ─────────────────────────  ТӨРХ (theme)  ─────────────────────────
    Утгууд нь CSS хувьсагч руу заадаг тул компонентуудыг өөрчлөлгүйгээр
-   dark/light хооронд сэлгэнэ. Жинхэнэ өнгөнүүд THEME_CSS-д тодорхойлогдоно. */
+   dark/light хооронд сэлгэнэ. Жинхэнэ өнгөнүүд fieldwork.css-д тодорхойлогдоно. */
 const t = {
   bg: "var(--bg)", panel: "var(--panel)", panel2: "var(--panel2)", line: "var(--line)",
   ink: "var(--ink)", sub: "var(--sub)", muted: "var(--muted)",
@@ -22,22 +25,6 @@ const t = {
   wheat: "var(--wheat)", wheatLt: "var(--wheatLt)", olive: "var(--olive)",
   clay: "var(--clay)", clayLt: "var(--clayLt)", sky: "var(--sky)",
 };
-const THEME_CSS = `
-  :root {
-    --bg: #EAEDE5; --panel: #FBFCF9; --panel2: #F2F4EC; --line: #D8DCCF;
-    --ink: #182019; --sub: #5C6359; --muted: #818877;
-    --green: #2F5B44; --greenDk: #1D3B2C; --greenLt: #E4EDE4;
-    --wheat: #C08A2B; --wheatLt: #F4E9CF; --olive: #7B8A2A;
-    --clay: #B24A31; --clayLt: #F1DCD3; --sky: #3E6E8E;
-  }
-  :root[data-theme="dark"] {
-    --bg: #11140D; --panel: #191F15; --panel2: #20281A; --line: #303B27;
-    --ink: #E9EDE2; --sub: #A9B39B; --muted: #7C8770;
-    --green: #5FB088; --greenDk: #3F7A5C; --greenLt: #1D2E20;
-    --wheat: #E3AE49; --wheatLt: #332911; --olive: #B4C558;
-    --clay: #E37456; --clayLt: #3A2018; --sky: #74AEDA;
-  }
-`;
 const THEME_KEY = "agroconsole.theme";
 const mono = "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
 const sans = "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -173,7 +160,7 @@ const STATUS = {
 
 /* ─────────────────────────  ЖИЖИГ КОМПОНЕНТУУД  ───────────────────────── */
 const Card = ({ children, style, pad = true }) => (
-  <div style={{ background: t.panel, border: `1px solid ${t.line}`, borderRadius: 14,
+  <div className="ag-card" style={{ background: t.panel, border: `1px solid ${t.line}`, borderRadius: 14,
     padding: pad ? 18 : 0, ...style }}>{children}</div>
 );
 
@@ -224,6 +211,56 @@ function loadFields() {
   } catch (e) { /* эвдэрсэн өгөгдөл — жишиг рүү буцна */ }
   return SEED;
 }
+
+function AgroBannerScene(){
+  const video=React.useRef(null);
+  const [allowMotion,setAllowMotion]=useState(false);
+  const [ready,setReady]=useState(false);
+  const [playing,setPlaying]=useState(false);
+  useEffect(()=>{
+    const preference=window.matchMedia("(prefers-reduced-motion: reduce)");
+    function sync(){
+      if(preference.matches){
+        video.current?.pause();
+        setReady(false);
+        setPlaying(false);
+      }
+      setAllowMotion(!preference.matches);
+    }
+    sync();
+    if(preference.addEventListener){
+      preference.addEventListener("change",sync);
+      return ()=>preference.removeEventListener("change",sync);
+    }
+    preference.addListener(sync);
+    return ()=>preference.removeListener(sync);
+  },[]);
+  function toggle(){
+    const player=video.current;
+    if(!player)return;
+    if(player.paused)player.play().catch(()=>{});
+    else player.pause();
+  }
+  return <>
+    <img className="ag-terrain" src={terrainArt} width="1536" height="1024" alt="" />
+    {allowMotion&&<>
+      <video ref={video} className="ag-terrain ag-terrain-motion" aria-hidden="true"
+        src={terrainWind} poster={terrainArt} width="1152" height="768"
+        autoPlay loop muted playsInline preload="metadata"
+        onLoadedMetadata={()=>setReady(true)} onError={()=>setReady(false)}
+        onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
+      />
+      {ready&&<button type="button" className="ag-wind-toggle" onClick={toggle}
+        aria-label={playing?"Баннерын хөдөлгөөнийг түр зогсоох":"Баннерын хөдөлгөөнийг үргэлжлүүлэх"}>
+        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+          {playing?<path d="M6 4h2.5v12H6zm5.5 0H14v12h-2.5z"/>:<path d="M6 4v12l10-6z"/>}
+        </svg>
+        {playing?"Түр зогсоох":"Үргэлжлүүлэх"}
+      </button>}
+    </>}
+  </>;
+}
+
 
 export default function App() {
   const [tab, setTab] = useState("dash");
@@ -290,9 +327,8 @@ export default function App() {
   ];
 
   return (
-    <div style={{ background: t.bg, minHeight: "100vh", fontFamily: sans, color: t.ink }}>
+    <div className="ag-suite" style={{ backgroundColor: t.bg, minHeight: "100vh", fontFamily: sans, color: t.ink }}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
-        ${THEME_CSS}
         * { box-sizing: border-box; }
         html { background: var(--bg); }
         body { transition: background-color .15s ease; }
@@ -307,23 +343,23 @@ export default function App() {
         .spin { animation: spin 1s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }`}</style>
 
-      <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 16px" }}>
+      <div className="ag-frame">
         {/* Толгой */}
-        <header className="flex items-center justify-between" style={{ padding: "20px 0 16px" }}>
+        <header className="ag-header flex items-center justify-between" style={{ padding: "20px 0 16px" }}>
           <div className="flex items-center" style={{ gap: 12 }}>
-            <div style={{ width: 40, height: 40, borderRadius: 11, background: t.green,
+            <div className="ag-brand-icon" style={{ width: 40, height: 40, borderRadius: 11, background: t.green,
               display: "flex", alignItems: "center", justifyContent: "center" }}>
               <Sprout size={22} color="#fff" />
             </div>
             <div>
               <div style={{ fontWeight: 700, fontSize: 17, letterSpacing: -0.2 }}>АгроКонсол</div>
-              <div style={{ fontSize: 11, fontFamily: mono, color: t.muted }}>
+              <div className="ag-brand-sub" style={{ fontSize: 11, fontFamily: mono, color: t.muted }}>
                 Тариалангийн AI удирдлага · {fmt(totals.ha)} га · {totals.n} талбай
               </div>
             </div>
           </div>
-          <div className="flex items-center" style={{ gap: 14 }}>
-            <div className="flex items-center" style={{ gap: 8, fontSize: 11, fontFamily: mono, color: t.sub }}>
+          <div className="ag-header-actions flex items-center" style={{ gap: 14 }}>
+            <div className="ag-season flex items-center" style={{ gap: 8, fontSize: 11, fontFamily: mono, color: t.sub }}>
               <span style={{ width: 7, height: 7, borderRadius: 4, background: t.green }} />
               Улирал идэвхтэй · VII/09
             </div>
@@ -341,12 +377,21 @@ export default function App() {
           </div>
         </header>
 
+        <section className="ag-hero" aria-labelledby="ag-hero-title">
+          <AgroBannerScene />
+          <div className="ag-hero-copy">
+            <div className="ag-eyebrow">АГРОКОНСОЛ / АЖЛЫН ОРОН ЗАЙ</div>
+            <h1 id="ag-hero-title">Талбайн удирдлага</h1>
+            <p>Талбайн бүртгэл, ургац ба дроны зураглал нэг дор.</p>
+          </div>
+        </section>
+
         {/* Таб */}
-        <nav className="flex" style={{ gap: 4, borderBottom: `1px solid ${t.line}`, overflowX: "auto" }}>
+        <nav className="ag-nav flex" aria-label="АгроКонсолын цэс" style={{ gap: 4, borderBottom: `1px solid ${t.line}`, overflowX: "auto" }}>
           {NAV.map((n) => {
             const on = tab === n.k;
             return (
-              <button key={n.k} onClick={() => setTab(n.k)}
+              <button key={n.k} onClick={() => setTab(n.k)} aria-current={on ? "true" : undefined}
                 className="flex items-center" style={{ gap: 7, padding: "10px 14px", border: "none",
                   background: "none", cursor: "pointer", fontFamily: sans, fontSize: 13.5,
                   fontWeight: on ? 600 : 500, color: on ? t.green : t.sub, whiteSpace: "nowrap",
@@ -357,7 +402,7 @@ export default function App() {
           })}
         </nav>
 
-        <main style={{ padding: "22px 0 60px" }}>
+        <main className="ag-content" style={{ padding: "22px 0 48px" }}>
           {tab === "dash" && <Dashboard D={D} totals={totals} go={(id) => { setSelId(id); setTab("fields"); }} />}
           {tab === "setup" && <FieldSetup fields={fields} setFields={setFields} onReset={resetFields} goNext={() => setTab("dash")} />}
           {tab === "fields" && <Fields D={D} sel={sel} setSel={setSelId} />}
@@ -372,7 +417,7 @@ export default function App() {
           {tab === "ai" && <Advisor D={D} totals={totals} />}
         </main>
 
-        <footer style={{ padding: "0 0 30px", fontSize: 10.5, fontFamily: mono, color: t.muted, lineHeight: 1.6 }}>
+        <footer className="ag-footer" style={{ padding: "0 0 30px", fontSize: 10.5, fontFamily: mono, color: t.muted, lineHeight: 1.6 }}>
           Тооцоолол нь ерөнхий агрономийн загварт суурилсан ойролцоо утга. Бодит шийдвэрт хөрс,
           цаг уур, дроны NDVI өгөгдөл болон орон нутгийн агрономичийн зөвлөгөөг тулгуурлана.
         </footer>
@@ -397,7 +442,7 @@ function Dashboard({ D, totals, go }) {
 
   return (
     <div className="flex" style={{ flexDirection: "column", gap: 16 }}>
-      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
+      <div className="ag-kpis grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
         {kpis.map((k) => (
           <Card key={k.label}>
             <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
@@ -410,10 +455,10 @@ function Dashboard({ D, totals, go }) {
         ))}
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: "1.5fr 1fr", gap: 16 }}>
+      <div className="ag-stack grid" style={{ gridTemplateColumns: "1.5fr 1fr", gap: 16 }}>
         <Card>
           <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Талбай тус бүрийн таамаглал ургац</div>
-          <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 14 }}>тонн · тайрсан улаан = буудай, ногоон = рапс</div>
+          <div style={{ fontSize: 11.5, color: t.muted, marginBottom: 14 }}>тонн · алтан шар = буудай, ногоон = рапс</div>
           <ResponsiveContainer width="100%" height={230}>
             <BarChart data={yieldByField} margin={{ left: -18, right: 6 }}>
               <CartesianGrid strokeDasharray="2 4" stroke={t.line} vertical={false} />
@@ -468,12 +513,12 @@ const Tag = ({ icon: I, text }) => (
 /* ─────────────────────────  ТАЛБАЙН БҮРТГЭЛ  ───────────────────────── */
 function Fields({ D, sel, setSel }) {
   return (
-    <div className="grid" style={{ gridTemplateColumns: sel ? "1fr 340px" : "1fr", gap: 16, alignItems: "start" }}>
+    <div className="ag-fields ag-stack grid" style={{ gridTemplateColumns: sel ? "1fr 340px" : "1fr", gap: 16, alignItems: "start" }}>
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(200px,1fr))", gap: 12 }}>
         {D.map((f) => {
           const on = sel?.id === f.id;
           return (
-            <button key={f.id} onClick={() => setSel(on ? null : f.id)} style={{ textAlign: "left",
+            <button className="ag-field-card" key={f.id} onClick={() => setSel(on ? null : f.id)} style={{ textAlign: "left",
               cursor: "pointer", background: t.panel, borderRadius: 13, padding: 15,
               border: `1.5px solid ${on ? t.green : t.line}` }}>
               <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
@@ -681,7 +726,7 @@ function FieldSetup({ fields, setFields, onReset, goNext }) {
       {/* Хурдан үүсгэгч */}
       <Card>
         <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 12 }}>Хурдан үүсгэх</div>
-        <div className="grid" style={{ gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 14 }}>
+        <div className="ag-mobile-single grid" style={{ gridTemplateColumns: "1fr 1fr 1fr", gap: 12, marginBottom: 14 }}>
           <Field label="Талбайн тоо">
             <input type="number" min={1} max={60} value={numF} onChange={(e) => setNumF(e.target.value)} style={inputStyle} />
           </Field>
@@ -813,7 +858,7 @@ function Fertilizer({ D, totals }) {
   ];
   return (
     <div className="flex" style={{ flexDirection: "column", gap: 16 }}>
-      <div className="grid" style={{ gridTemplateColumns: "repeat(3,1fr)", gap: 12 }}>
+      <div className="ag-mobile-single grid" style={{ gridTemplateColumns: "repeat(3,1fr)", gap: 12 }}>
         {products.map((p) => (
           <Card key={p.label}>
             <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
@@ -1038,7 +1083,7 @@ function Economics({ D }) {
   return (
     <div className="flex" style={{ flexDirection: "column", gap: 16 }}>
       {/* KPI */}
-      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
+      <div className="ag-kpis grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 12 }}>
         {kpis.map((k) => (
           <Card key={k.label}>
             <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
@@ -1086,7 +1131,7 @@ function Economics({ D }) {
         )}
       </Card>
 
-      <div className="grid" style={{ gridTemplateColumns: "1.5fr 1fr", gap: 16 }}>
+      <div className="ag-stack grid" style={{ gridTemplateColumns: "1.5fr 1fr", gap: 16 }}>
         {/* Ашиг талбайгаар */}
         <Card>
           <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Талбай тус бүрийн цэвэр ашиг</div>
@@ -1957,7 +2002,7 @@ function Drought({ fields }) {
             </div>
           </Card>
 
-          <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(330px,1fr))", gap: 16 }}>
+          <div className="ag-mobile-single grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(330px,1fr))", gap: 16 }}>
             {/* 11 жилийн улирлын тунадас */}
             <Card>
               <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>
@@ -2269,7 +2314,7 @@ function Drone({ D, fields, applyNdvi }) {
       </Card>
 
       {photos.length > 0 && (
-        <div className="grid" style={{ gridTemplateColumns: "1fr 380px", gap: 16, alignItems: "start" }}>
+        <div className="ag-stack grid" style={{ gridTemplateColumns: "1fr 380px", gap: 16, alignItems: "start" }}>
           {/* Газрын зураг */}
           <Card>
             <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
@@ -2377,7 +2422,7 @@ function GeoMap({ D, photos }) {
   const hc = (n) => (n > 0.65 ? t.green : n > 0.5 ? t.wheat : t.clay);
 
   return (
-    <div style={{ width: "100%", background: t.panel2, borderRadius: 10, overflow: "hidden" }}>
+    <div className="ag-geo" style={{ width: "100%", background: t.panel2, borderRadius: 10, overflow: "hidden" }}>
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", display: "block" }}>
         {/* тор */}
         {[0.25, 0.5, 0.75].map((g) => (
