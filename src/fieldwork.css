@@ -45,9 +45,6 @@ body { margin:0 }
   border:1px solid #739782; color:#f4fae9;
   box-shadow:inset 0 1px 0 #a5cdb388,0 5px 0 #1d4239,0 19px 36px var(--ag-shadow);
 }
-.ag-hero:before {
-  content:""; position:absolute; z-index:-1; inset:0; pointer-events:none;
-}
 .ag-hero:after {
   position:absolute; content:""; pointer-events:none; z-index:-1; inset:0;
   background:linear-gradient(90deg,#0b1713da 0%,#0b171396 32%,#0d1a1326 60%,transparent 81%),
@@ -149,30 +146,8 @@ body { margin:0 }
   .ag-nav button { min-width:0 }
 }
 
-/* Animate the decorative scene only. One short pass, then the banner rests. */
-@media (prefers-reduced-motion: no-preference) {
-  .ag-terrain {
-    --ag-drift-x:18px;
-    --ag-drift-y:8px;
-    animation:ag-field-drift 4.8s both;
-  }
-  .ag-hero::before {
-    background:radial-gradient(ellipse at center,#e1edb22b 0%,#c4de8f0b 36%,transparent 68%);
-    background-size:54% 155%;
-    background-repeat:no-repeat;
-    background-position:196% 65%;
-    animation:ag-field-light 4.8s both;
-  }
-}
-@media (max-width:560px) and (prefers-reduced-motion: no-preference) {
-  .ag-terrain { --ag-drift-x:8px; --ag-drift-y:4px }
-}
-@keyframes ag-field-drift {
-  0%,100% { transform:translate(0,0) }
-  39% { transform:translate(var(--ag-drift-x),calc(-1 * var(--ag-drift-y))) scale(1.017) }
-  75% { transform:translate(calc(-.35 * var(--ag-drift-x)),calc(.28 * var(--ag-drift-y))) }
-}
-@keyframes ag-field-light {
-  0%,100% { background-position:196% 65% }
-  55% { background-position:76% 30% }
+/* The fixed camera is rendered into a short, muted visual; still art is always behind it. */
+.ag-terrain-motion { display:none }
+@media (prefers-reduced-motion:no-preference) {
+  .ag-terrain-motion { display:block }
 }

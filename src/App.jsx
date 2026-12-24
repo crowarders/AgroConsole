@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import "./fieldwork.css";
 import terrainArt from "./agro-growing-field.webp";
+import terrainWind from "./agro-wheat-breeze.mp4";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
   RadialBarChart, RadialBar, PolarAngleAxis,
@@ -328,6 +329,9 @@ export default function App() {
 
         <section className="ag-hero" aria-labelledby="ag-hero-title">
           <img className="ag-terrain" src={terrainArt} width="1536" height="1024" alt="" />
+          <video className="ag-terrain ag-terrain-motion" aria-hidden="true" poster={terrainArt} autoPlay muted playsInline preload="none" width="1152" height="768">
+            <source src={terrainWind} type="video/mp4" media="(prefers-reduced-motion: no-preference)" />
+          </video>
           <div className="ag-hero-copy">
             <div className="ag-eyebrow">АГРОКОНСОЛ / АЖЛЫН ОРОН ЗАЙ</div>
             <h1 id="ag-hero-title">Талбайн удирдлага</h1>
