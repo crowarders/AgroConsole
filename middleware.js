@@ -61,6 +61,13 @@ function parseCookies(header) {
 }
 
 const GATE_HTML = `<!doctype html><html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>АгроКонсол — VIP гишүүд</title>
+<meta name="theme-color" content="#163229" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="АгроКонсол" />
+  <link rel="manifest" href="/assets/agroconsole-app/manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/agroconsole-app/icon-180.png" />
 <style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#11140D;color:#E9EDE2;font-family:'IBM Plex Sans',system-ui,-apple-system,sans-serif;padding:20px}
 .card{max-width:400px;background:#191F15;border:1px solid #303B27;border-radius:16px;padding:32px;text-align:center}
