@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from "react";
 import "./fieldwork.css";
+import Advisor from "./Advisor.jsx";
 import terrainArt from "./agro-growing-field.webp";
 import terrainWind from "./agro-wheat-breeze.mp4";
 import {
@@ -9,7 +10,7 @@ import {
 } from "recharts";
 import {
   LayoutDashboard, Sprout, Droplets, Bug, TrendingUp, Sparkles, AlertTriangle,
-  Wheat, Leaf, CheckCircle2, Loader2, Send, Beaker, CloudRain, MapPin, Ruler,
+  Wheat, Leaf, CheckCircle2, Loader2, Beaker, CloudRain, MapPin, Ruler,
   Plane, Upload, Crosshair, MapPinned, X, Settings2, Plus, Trash2, Copy,
   Snowflake, Wind, Sun, Moon, Thermometer, RefreshCw, Layers, ShieldCheck,
   Coins, Wallet, CalendarDays, Tractor, Scissors, Sprout as SproutIcon, Clock,
@@ -263,7 +264,25 @@ function AgroBannerScene(){
 
 
 export default function App() {
-  const [tab, setTab] = useState("dash");
+  const [tab, setTab] = useState(() => ["#agronom","#agronom-demo"].includes(location.hash) ? "ai" : "dash");
+  const [demo, setDemo] = useState(() => location.hash === "#agronom-demo");
+  const [storageError, setStorageError] = useState(false);
+  useEffect(() => {
+    function sync() {
+      if (["#agronom","#agronom-demo"].includes(location.hash)) {
+        setTab("ai"); setDemo(location.hash === "#agronom-demo");
+      }
+    }
+    window.addEventListener("hashchange",sync);
+    return () => window.removeEventListener("hashchange",sync);
+  },[]);
+  function navigate(next, example=false) {
+    setDemo(example); setTab(next);
+    if (next==="ai" || ["#agronom","#agronom-demo"].includes(location.hash)) {
+      const hash = next==="ai" ? (example?"#agronom-demo":"#agronom") : "";
+      window.history.replaceState(null,"",location.pathname + location.search + hash);
+    }
+  }
   const [selId, setSelId] = useState(null);
   const [fields, setFields] = useState(loadFields);
   const [theme, setTheme] = useState(() => {
@@ -277,7 +296,7 @@ export default function App() {
 
   // Талбайн өгөгдлийг хөтчид хадгалж, дараагийн удаа сэргээнэ
   useEffect(() => {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(fields)); } catch (e) { /* багтаамж дүүрсэн */ }
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(fields)); setStorageError(false); } catch (e) { setStorageError(true); }
   }, [fields]);
 
   // Сонгосон төрхийг <html>-д тавьж, дараагийн удаа сэргээхээр хадгална
@@ -313,6 +332,7 @@ export default function App() {
 
   const NAV = [
     { k: "dash", label: "Хяналтын самбар", icon: LayoutDashboard },
+    { k: "ai", label: "AI агроном", icon: Sparkles },
     { k: "setup", label: "Талбайн тохиргоо", icon: Settings2 },
     { k: "fields", label: "Талбайн бүртгэл", icon: MapPin },
     { k: "fert", label: "Бордоо", icon: Beaker },
@@ -323,7 +343,6 @@ export default function App() {
     { k: "weather", label: "Цаг агаар", icon: CloudRain },
     { k: "drought", label: "Ган · Хөрсний чийг", icon: Sun },
     { k: "drone", label: "АгроДрон", icon: Plane },
-    { k: "ai", label: "AI агроном", icon: Sparkles },
   ];
 
   return (
@@ -391,7 +410,7 @@ export default function App() {
           {NAV.map((n) => {
             const on = tab === n.k;
             return (
-              <button key={n.k} onClick={() => setTab(n.k)} aria-current={on ? "true" : undefined}
+              <button key={n.k} onClick={() => navigate(n.k)} aria-current={on ? "true" : undefined}
                 className="flex items-center" style={{ gap: 7, padding: "10px 14px", border: "none",
                   background: "none", cursor: "pointer", fontFamily: sans, fontSize: 13.5,
                   fontWeight: on ? 600 : 500, color: on ? t.green : t.sub, whiteSpace: "nowrap",
@@ -414,7 +433,8 @@ export default function App() {
           {tab === "weather" && <Weather fields={fields} />}
           {tab === "drought" && <Drought fields={fields} />}
           {tab === "drone" && <Drone D={D} fields={fields} applyNdvi={applyNdvi} />}
-          {tab === "ai" && <Advisor D={D} totals={totals} />}
+          {tab === "ai" && <Advisor fields={fields} selected={selId} setFields={setFields} crops={CROP}
+            demo={demo} setDemo={(v)=>navigate("ai",v)} storageError={storageError} openSetup={()=>navigate("setup")} />}
         </main>
 
         <footer className="ag-footer" style={{ padding: "0 0 30px", fontSize: 10.5, fontFamily: mono, color: t.muted, lineHeight: 1.6 }}>
@@ -695,6 +715,7 @@ function FieldSetup({ fields, setFields, onReset, goNext }) {
       const crop = cropMix === "mix" ? (i % 3 === 0 ? "raps" : "buudai") : cropMix;
       arr.push(makeField(i, `Т-${i + 1}`, i === n - 1 ? total - per * (n - 1) : per, crop));
     }
+    if (fields.some(f=>f.advisor) && !window.confirm("Жагсаалтыг дахин үүсгэвэл AI агрономын тэмдэглэл арилна. Үргэлжлүүлэх үү?")) return;
     setFields(arr);
   }
 
@@ -702,6 +723,7 @@ function FieldSetup({ fields, setFields, onReset, goNext }) {
     setFields((f) => [...f, makeField(f.length, nextId(f), 50, "buudai")]);
   }
   function removeRow(idx) {
+    if (fields[idx].advisor && !window.confirm("Энэ талбайн AI агрономын тэмдэглэл хамт устна. Үргэлжлүүлэх үү?")) return;
     setFields((f) => f.filter((_, i) => i !== idx));
   }
   function updateRow(idx, patch) {
@@ -1218,113 +1240,6 @@ function Economics({ D }) {
         Орлого = таамаглал ургац × зарах үнэ. Зардал = бордооны тооцоо + үйл ажиллагааны зардал (га-гаар).
         "Ашгийн босго" = алдагдалгүй ажиллахад шаардагдах хамгийн бага ургац / үнэ. Үнэ, зардлыг дээрээс тааруулна.
       </div>
-    </div>
-  );
-}
-
-/* ─────────────────────────  AI АГРОНОМ  ───────────────────────── */
-function Advisor({ D, totals }) {
-  const [q, setQ] = useState("");
-  const [scope, setScope] = useState("all");
-  const [busy, setBusy] = useState(false);
-  const [ans, setAns] = useState("");
-  const [err, setErr] = useState("");
-
-  const quicks = [
-    "Аль талбайд яаралтай анхаарах ёстой вэ, эрэмбэлж өг.",
-    "Энэ долоо хоногийн бордооны ажлын төлөвлөгөө гарга.",
-    "Хог ургамлын боловсруулалтын дараалал, хугацааг санал болго.",
-  ];
-
-  const context = useMemo(() => {
-    const lines = D.map((f) =>
-      `${f.id}(${f.c.short}, ${f.ha}га, ${f.growth.label}): NDVI ${(f.ndvi * 100).toFixed(0)}%, ` +
-      `хог ${f.weed}%, чийг ${f.moist}%, N-дутагдал ${f.recN.toFixed(0)}кг/га, ` +
-      `таамаг ${f.yieldPred.toFixed(1)}т/га, төлөв ${STATUS[f.status].label}`
-    ).join("\n");
-    return `Нийт ${totals.n} талбай, ${totals.ha.toFixed(0)} га. Дундаж NDVI ${(totals.ndvi*100).toFixed(0)}%. ` +
-      `Таамаг ургац ${totals.yieldTn.toFixed(0)} тн.\n${lines}`;
-  }, [D, totals]);
-
-  async function ask(question) {
-    const query = question ?? q;
-    if (!query.trim() || busy) return;
-    setBusy(true); setErr(""); setAns("");
-    try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "claude-sonnet-5",
-          max_tokens: 1200,
-          thinking: { type: "disabled" },
-          system: "Чи Монголын хуурай хээрийн бүсэд улаан буудай, рапс тариалдаг томоохон фермерийн " +
-            "мэргэжлийн агрономич туслах. Хариултаа зөвхөн монгол хэлээр, тодорхой, богино, үйлдэлд " +
-            "чиглэсэн байдлаар өг. Талбайн код (жишээ: А-2)-ыг ашиглан эрэмбэл. Бордоо, хог ургамал, ус, " +
-            "цаг хугацааны талаар практик зөвлөгөө өг. Хэт урт бүү бич, чухал зүйлд төвлөр.",
-          messages: [{ role: "user", content: `ТАЛБАЙН ОДООГИЙН ТӨЛӨВ:\n${context}\n\nАСУУЛТ: ${query}` }],
-        }),
-      });
-      const data = await res.json();
-      const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
-      if (!text) throw new Error("empty");
-      setAns(text);
-    } catch (e) {
-      setErr("Хариу авахад алдаа гарлаа. Дахин оролдоно уу.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="grid" style={{ gridTemplateColumns: "1fr", gap: 16, maxWidth: 820, margin: "0 auto" }}>
-      <Card>
-        <div className="flex items-center" style={{ gap: 8, marginBottom: 6 }}>
-          <div style={{ width: 30, height: 30, borderRadius: 9, background: t.greenLt,
-            display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <Sparkles size={16} color={t.green} />
-          </div>
-          <div>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>AI агрономич зөвлөх</div>
-            <div style={{ fontSize: 11, color: t.muted, fontFamily: mono }}>Бүх талбайн өгөгдлийг мэдэрч хариулна</div>
-          </div>
-        </div>
-
-        <div className="flex" style={{ gap: 6, flexWrap: "wrap", margin: "12px 0" }}>
-          {quicks.map((qk) => (
-            <button key={qk} onClick={() => { setQ(qk); ask(qk); }} disabled={busy}
-              style={{ fontSize: 11.5, color: t.green, background: t.greenLt, border: `1px solid ${t.line}`,
-                borderRadius: 20, padding: "6px 12px", cursor: busy ? "default" : "pointer" }}>
-              {qk}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex" style={{ gap: 8 }}>
-          <input value={q} onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && ask()}
-            placeholder="Асуултаа бичнэ үү... (ж: А-2 талбайд юу хийх вэ?)"
-            style={{ flex: 1, padding: "11px 14px", borderRadius: 10, border: `1px solid ${t.line}`,
-              fontFamily: sans, fontSize: 13.5, color: t.ink, outline: "none", background: t.panel2 }} />
-          <button onClick={() => ask()} disabled={busy || !q.trim()}
-            className="flex items-center" style={{ gap: 6, padding: "0 16px", borderRadius: 10, border: "none",
-              background: busy || !q.trim() ? t.line : t.green, color: "#fff", cursor: busy ? "default" : "pointer",
-              fontFamily: sans, fontSize: 13.5, fontWeight: 600 }}>
-            {busy ? <Loader2 size={15} className="spin" /> : <Send size={15} />} Асуух
-          </button>
-        </div>
-
-        {(ans || busy || err) && (
-          <div style={{ marginTop: 16, background: t.panel2, borderRadius: 11, padding: 16,
-            borderLeft: `3px solid ${t.green}` }}>
-            {busy && <div className="flex items-center" style={{ gap: 8, color: t.sub, fontSize: 13 }}>
-              <Loader2 size={15} className="spin" /> Талбайн өгөгдлийг шинжилж байна...</div>}
-            {err && <div style={{ color: t.clay, fontSize: 13 }}>{err}</div>}
-            {ans && <div style={{ fontSize: 13.5, lineHeight: 1.7, color: t.ink, whiteSpace: "pre-wrap" }}>{ans}</div>}
-          </div>
-        )}
-      </Card>
-      <style>{`.spin{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}`}</style>
     </div>
   );
 }
